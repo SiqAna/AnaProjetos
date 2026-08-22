@@ -1,0 +1,2068 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ONU em Jogo</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Nunito', 'Segoe UI', sans-serif; user-select: none; }
+
+        body {
+            background: radial-gradient(ellipse at center, #142a14 0%, #0a160a 100%);
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; overflow: hidden;
+        }
+
+        #game-wrap {
+            width: 1024px; height: 768px; position: relative;
+            box-shadow: 0 0 80px rgba(0,0,0,0.9), 0 0 0 2px rgba(255,222,0,0.15);
+            background: #1a2e1a;
+        }
+
+        .screen {
+            position: absolute; top: 0; left: 0; width: 1024px; height: 768px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .hidden { display: none !important; }
+
+        /* ===================== SCROLLBAR ===================== */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #002776; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #003db5; }
+
+        /* ===================== MENU ===================== */
+        #menu {
+            background: #FFDE00;
+            overflow: hidden;
+        }
+        /* Animated background orbs — CSS only, generated via JS */
+        .menu-orb {
+            position: absolute; border-radius: 50%;
+            pointer-events: none;
+        }
+        @keyframes orbFloat1 {
+            0%,100% { transform: translate(0,0) rotate(0deg); }
+            33%  { transform: translate(22px,-28px) rotate(120deg); }
+            66%  { transform: translate(-16px,18px) rotate(240deg); }
+        }
+        @keyframes orbFloat2 {
+            0%,100% { transform: translate(0,0) rotate(0deg); }
+            25%  { transform: translate(-18px,24px) rotate(90deg); }
+            75%  { transform: translate(24px,-16px) rotate(270deg); }
+        }
+        @keyframes orbFloat3 {
+            0%,100% { transform: translate(0,0) scale(1); }
+            50%  { transform: translate(12px,-20px) scale(1.1); }
+        }
+
+        .title-box {
+            background: #FFDE00; border: 7px solid #002776;
+            padding: 18px 64px; box-shadow: 12px 12px 0 #002776;
+            transform: rotate(-1.5deg); margin-bottom: 40px;
+            position: relative; z-index: 2;
+        }
+        .title-box::before {
+            content: ''; position: absolute; inset: -3px;
+            border: 3px solid rgba(0,39,118,0.25);
+        }
+        .title-box h1 {
+            color: #009C3B; font-size: 76px; font-weight: 900;
+            text-transform: uppercase; letter-spacing: 4px;
+            text-shadow: 4px 4px 0 #002776;
+        }
+        .menu-sub {
+            background: #002776; color: #FFDE00;
+            font-size: 11px; font-weight: 900;
+            text-transform: uppercase; letter-spacing: 4px;
+            padding: 7px 32px; margin-bottom: 32px;
+            border: 3px solid rgba(255,255,255,0.18);
+            box-shadow: 5px 5px 0 rgba(0,0,0,0.28);
+            position: relative; z-index: 2;
+        }
+
+        /* ===================== BUTTONS ===================== */
+        .btn {
+            background: linear-gradient(135deg, #00b348 0%, #009C3B 60%, #007d2f 100%);
+            color: #FFF; border: 4px solid #002776; padding: 13px 46px;
+            font-size: 20px; font-weight: 900; cursor: pointer;
+            text-transform: uppercase; box-shadow: 5px 5px 0 #002776;
+            margin: 8px; transition: transform .1s, box-shadow .1s, filter .1s;
+            letter-spacing: 1px; position: relative; z-index: 2;
+        }
+        .btn:hover { transform: translate(-2px,-2px); box-shadow: 7px 7px 0 #002776; filter: brightness(1.08); }
+        .btn:active { transform: translate(3px,3px); box-shadow: 2px 2px 0 #002776; filter: brightness(0.95); }
+        .btn:disabled { opacity: .45; cursor: not-allowed; transform: none !important; box-shadow: 5px 5px 0 #002776 !important; filter: none !important; }
+        .btn-red  { background: linear-gradient(135deg,#e50000,#CC0000,#a30000); }
+        .btn-yellow { background: linear-gradient(135deg,#FFE84D,#FFDE00,#e6c800); color: #002776; border-color: #002776; }
+        .btn-gray { background: linear-gradient(135deg,#666,#555,#444); }
+        .btn-sm { font-size: 14px; padding: 9px 20px; }
+        .btn-xs { font-size: 12px; padding: 7px 16px; margin: 4px; }
+
+        .info-btn {
+            position: absolute; bottom: 28px; right: 28px;
+            width: 62px; height: 62px;
+            background: linear-gradient(135deg,#0038a8,#002776,#001a55);
+            color: #FFF; border-radius: 50%; border: 4px solid rgba(255,255,255,0.8);
+            font-size: 30px; font-weight: 900;
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; box-shadow: 0 5px 18px rgba(0,0,0,0.4);
+            transition: transform .15s, box-shadow .15s; z-index: 2;
+        }
+        .info-btn:hover { transform: scale(1.12); box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+
+        /* ===================== OVERLAYS ===================== */
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 1024px; height: 768px;
+            background: rgba(0,0,0,0.82);
+            backdrop-filter: blur(3px);
+            z-index: 50;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .modal {
+            background: #FFF; border: 6px solid #002776;
+            max-width: 740px; width: 100%; padding: 40px; position: relative;
+            box-shadow: 14px 14px 0 #FFDE00; max-height: 680px; overflow-y: auto;
+        }
+        .modal h2 {
+            color: #002776; font-size: 26px; font-weight: 900;
+            text-transform: uppercase; border-bottom: 4px solid #009C3B;
+            padding-bottom: 10px; margin-bottom: 20px;
+        }
+        .modal p, .modal li { font-size: 15.5px; line-height: 1.75; color: #222; margin-bottom: 8px; }
+        .modal ul { margin-left: 22px; }
+        .modal li { margin-bottom: 6px; }
+        .close-btn {
+            position: absolute; top: 14px; right: 14px;
+            width: 38px; height: 38px; background: #CC0000; color: #FFF;
+            border: 3px solid #000; font-size: 18px; font-weight: 900; cursor: pointer;
+            display: flex; justify-content: center; align-items: center; transition: background .15s;
+        }
+        .close-btn:hover { background: #FF0000; }
+
+        /* ===================== CONFIRM EXIT ===================== */
+        #confirm-exit { z-index: 80; }
+        #confirm-exit .modal { max-width: 440px; text-align: center; }
+        #confirm-exit .modal h2 { font-size: 22px; }
+        #confirm-exit .modal p  { margin-bottom: 24px; }
+        #confirm-exit .btn-row  { display: flex; justify-content: center; gap: 16px; margin-top: 8px; }
+
+        /* ===================== PLAYER SELECTION ===================== */
+        #player-select {
+            background: linear-gradient(160deg,#003db5 0%,#002776 50%,#001a55 100%);
+        }
+        .ps-title {
+            color: #FFDE00; font-size: 28px; font-weight: 900;
+            text-transform: uppercase; margin-bottom: 28px;
+            text-shadow: 2px 2px 0 #009C3B;
+        }
+        .player-opts { display: flex; gap: 24px; margin-bottom: 20px; }
+        .player-opt {
+            width: 86px; height: 86px; background: rgba(255,222,0,0.12);
+            color: #FFDE00; border: 4px solid #FFDE00;
+            font-size: 38px; font-weight: 900; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+            transition: transform .15s, background .15s, box-shadow .15s;
+        }
+        .player-opt:hover { background: rgba(255,222,0,0.22); }
+        .player-opt.selected {
+            background: #009C3B; color: #FFF; border-color: #FFDE00;
+            transform: scale(1.15); box-shadow: 0 0 28px rgba(0,156,59,0.65);
+        }
+        /* Name inputs */
+        #name-form {
+            display: flex; flex-direction: column; gap: 8px;
+            margin-bottom: 20px; width: 280px;
+        }
+        .name-row {
+            display: flex; align-items: center; gap: 10px;
+        }
+        .name-dot-sel {
+            width: 18px; height: 18px; border-radius: 50%;
+            border: 2.5px solid rgba(255,255,255,0.6); flex-shrink: 0;
+        }
+        .name-input {
+            flex: 1; background: rgba(255,255,255,0.1);
+            border: 2px solid rgba(255,222,0,0.45); color: #FFF;
+            padding: 6px 11px; font-size: 13px; font-weight: 800;
+            font-family: 'Nunito', sans-serif; outline: none;
+            transition: border-color .15s, background .15s;
+        }
+        .name-input:focus { border-color: #FFDE00; background: rgba(255,222,0,0.12); }
+        .name-input::placeholder { color: rgba(255,255,255,0.35); font-weight: 700; }
+        .ps-desc {
+            color: rgba(255,255,255,0.4); font-size: 11px;
+            margin-top: -10px; margin-bottom: 16px; text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* ===================== GAME BOARD ===================== */
+        #game-board { flex-direction: row; justify-content: flex-start; align-items: flex-start; }
+        #canvas-area { width: 750px; height: 768px; position: relative; flex-shrink: 0; }
+        #board-canvas { display: block; cursor: default; }
+
+        /* Turn transition overlay */
+        #turn-transition {
+            position: absolute; top: 0; left: 0; width: 750px; height: 768px;
+            display: flex; justify-content: center; align-items: center;
+            pointer-events: none; z-index: 20;
+        }
+        .turn-transition-inner {
+            padding: 14px 44px; font-size: 30px; font-weight: 900;
+            text-transform: uppercase; letter-spacing: 2px;
+            border: 5px solid rgba(0,0,0,0.25);
+            box-shadow: 8px 8px 0 rgba(0,0,0,0.25);
+            animation: turnTransAnim 1.3s cubic-bezier(.34,1.3,.64,1) both;
+        }
+        @keyframes turnTransAnim {
+            0%   { opacity: 0; transform: scale(0.65) translateY(20px); }
+            18%  { opacity: 1; transform: scale(1.04) translateY(-2px); }
+            70%  { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(0.88) translateY(-10px); }
+        }
+
+        /* Event overlay */
+        #event-overlay {
+            position: absolute; top: 0; left: 0; width: 750px; height: 768px;
+            background: rgba(0,0,0,0.88);
+            backdrop-filter: blur(4px);
+            z-index: 25;
+            display: flex; justify-content: center; align-items: center; padding: 28px;
+        }
+        .event-card {
+            background: #FFF; border: 6px solid #002776; width: 590px;
+            overflow: hidden; box-shadow: 0 0 50px rgba(0,0,0,0.6);
+        }
+        .event-header {
+            padding: 14px 24px; text-align: center;
+            display: flex; align-items: center; justify-content: center; gap: 12px;
+        }
+        .event-icon { font-size: 26px; line-height: 1; }
+        .event-header h3 {
+            color: #FFF; font-size: 17px; font-weight: 900;
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+        .event-body { padding: 22px 24px; }
+        .event-body p { font-size: 15.5px; line-height: 1.65; color: #222; margin-bottom: 16px; }
+        .event-btns { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+
+        /* Quiz options */
+        .quiz-opt {
+            background: #F7F7F7; border: 3px solid #002776; padding: 10px 14px;
+            font-size: 14.5px; font-weight: 700; cursor: pointer; width: 100%;
+            text-align: left; margin-bottom: 7px;
+            transition: background .12s, color .12s, border-color .12s;
+            font-family: 'Nunito', sans-serif;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .quiz-opt:hover { background: #FFDE00; color: #002776; border-color: #002776; }
+        .quiz-opt.correta { background: #DCFCE7; border-color: #16A34A; color: #166534; }
+        .quiz-opt.errada  { background: #FEE2E2; border-color: #DC2626; color: #991B1B; }
+        .quiz-key {
+            display: inline-flex; justify-content: center; align-items: center;
+            width: 24px; height: 24px; border: 2px solid currentColor;
+            border-radius: 4px; font-size: 11px; font-weight: 900;
+            flex-shrink: 0; opacity: 0.7;
+        }
+
+        /* ===================== CONTROL PANEL ===================== */
+        #ctrl-panel {
+            width: 274px; height: 768px;
+            background: linear-gradient(180deg,#002d8a 0%,#002776 40%,#001e5e 100%);
+            border-left: 5px solid #009C3B; padding: 12px 12px;
+            display: flex; flex-direction: column; align-items: center; gap: 9px;
+            overflow: hidden;
+        }
+
+        #turn-box {
+            width: 100%; padding: 10px 8px 10px 16px; font-size: 15px; font-weight: 900;
+            text-transform: uppercase; text-align: center; border: 3px solid rgba(255,255,255,0.6);
+            letter-spacing: 1px; transition: background .3s, color .3s;
+            position: relative; overflow: hidden;
+        }
+        /* Color stripe on left of turn-box */
+        #turn-box::before {
+            content: ''; position: absolute; left: 0; top: 0; width: 5px; height: 100%;
+            background: rgba(0,0,0,0.3);
+        }
+
+        #panel-meta {
+            width: 100%; display: flex; justify-content: space-between; align-items: center;
+            padding: 0 2px;
+        }
+        #turn-counter {
+            font-size: 10px; font-weight: 900; color: rgba(255,222,0,0.65);
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+        #mute-btn {
+            width: 28px; height: 28px; background: rgba(255,255,255,0.08);
+            border: 1.5px solid rgba(255,255,255,0.25); border-radius: 50%;
+            color: #FFF; font-size: 13px; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+            transition: background .15s; flex-shrink: 0;
+        }
+        #mute-btn:hover { background: rgba(255,255,255,0.18); }
+        #mute-btn.muted { opacity: 0.4; }
+
+        #dice-wrap { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 100%; }
+        #dice-canvas { border-radius: 16px; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
+
+        /* Dice history */
+        #dice-history {
+            display: flex; gap: 5px; align-items: center; justify-content: center;
+            min-height: 22px;
+        }
+        .hist-die {
+            width: 21px; height: 21px; background: rgba(255,255,255,0.1);
+            border: 1.5px solid rgba(255,222,0,0.35); border-radius: 4px;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 12px; font-weight: 900; color: #FFDE00;
+        }
+        .hist-label { font-size: 9px; color: rgba(255,255,255,0.28); text-transform: uppercase; letter-spacing: 1px; }
+
+        #space-hint { font-size: 9px; color: rgba(255,255,255,0.28); text-transform: uppercase; letter-spacing: 1px; }
+
+        @keyframes shake {
+            0%,100% { transform: translate(0,0) rotate(0deg); }
+            20% { transform: translate(-5px,4px) rotate(-5deg); }
+            40% { transform: translate(5px,-4px) rotate(5deg); }
+            60% { transform: translate(-4px,5px) rotate(-3deg); }
+            80% { transform: translate(4px,-5px) rotate(3deg); }
+        }
+        .rolling { animation: shake .09s infinite; }
+
+        #ultimo-evento {
+            width: 100%; background: rgba(0,0,0,0.2); padding: 8px 10px;
+            border-left: 3px solid #FFDE00; min-height: 34px;
+            border-top: 1px solid rgba(255,255,255,0.06);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        #ultimo-evento p { color: rgba(255,255,255,0.65); font-size: 10.5px; line-height: 1.45; font-style: italic; }
+
+        #player-list { width: 100%; background: rgba(0,0,0,0.15); padding: 9px; border: 1px solid rgba(255,255,255,0.06); }
+        #player-list h4 {
+            color: #FFDE00; font-size: 10px; text-transform: uppercase; font-weight: 900;
+            border-bottom: 1px solid rgba(255,222,0,0.25); padding-bottom: 5px; margin-bottom: 7px;
+            letter-spacing: 1px;
+        }
+        .p-row {
+            margin: 5px 0; padding: 4px 4px 5px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            transition: background .2s, box-shadow .2s; border-radius: 3px;
+        }
+        .p-row:last-child { border-bottom: none; margin-bottom: 0; }
+        .p-row-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+        .p-dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.65); display: inline-block; margin-right: 6px; flex-shrink: 0; }
+        .p-name { display: flex; align-items: center; font-size: 11.5px; font-weight: 800; color: #FFF; }
+        .p-pos { font-size: 11px; font-weight: 900; color: #FFDE00; }
+        .p-bar-wrap { height: 5px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
+        .p-bar {
+            height: 100%;
+            background: linear-gradient(90deg,#FFB800,#FFDE00,#FFE84D);
+            border-radius: 3px; transition: width .55s cubic-bezier(.34,1.2,.64,1);
+        }
+        .p-rank {
+            font-size: 9px; font-weight: 900; color: rgba(255,222,0,0.5);
+            letter-spacing: 0.5px;
+        }
+
+        #legend {
+            width: 100%; background: rgba(0,0,0,0.12); padding: 7px 9px;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+        #legend h4 { color: #FFDE00; font-size: 10px; text-transform: uppercase; font-weight: 900; margin-bottom: 5px; letter-spacing: 1px; }
+        .leg-row { display: flex; align-items: center; gap: 7px; margin: 3px 0; }
+        .leg-dot { width: 11px; height: 11px; flex-shrink: 0; border: 1.5px solid rgba(255,255,255,0.35); border-radius: 2px; }
+        .leg-txt { color: #BBB; font-size: 10px; line-height: 1.3; }
+        .leg-txt strong { color: #FFF; }
+
+        /* ===================== BLOCK SCREEN ===================== */
+        #block-screen {
+            position: absolute; top: 0; left: 0; width: 1024px; height: 768px;
+            z-index: 60; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; gap: 14px;
+            transition: background .3s;
+        }
+        .block-icon {
+            width: 96px; height: 96px; border: 6px solid rgba(255,255,255,0.35);
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            background: rgba(0,0,0,0.2); margin-bottom: 6px;
+        }
+        #block-msg {
+            font-size: 42px; font-weight: 900; text-transform: uppercase;
+            text-align: center; letter-spacing: 2px; color: #FFF;
+            text-shadow: 3px 3px 0 rgba(0,0,0,0.4);
+        }
+        #block-sub { font-size: 16px; color: rgba(255,255,255,0.7); font-weight: 700; }
+        #block-count {
+            font-size: 58px; font-weight: 900; color: rgba(255,255,255,0.95);
+            text-shadow: 4px 4px 0 rgba(0,0,0,0.3);
+        }
+        #block-skip {
+            margin-top: 6px; padding: 9px 28px;
+            background: rgba(255,255,255,0.14); border: 2px solid rgba(255,255,255,0.4);
+            color: #FFF; font-size: 12px; font-weight: 800; cursor: pointer;
+            text-transform: uppercase; letter-spacing: 1px; transition: background .15s;
+            font-family: 'Nunito', sans-serif;
+        }
+        #block-skip:hover { background: rgba(255,255,255,0.25); }
+
+        /* ===================== WIN SCREEN ===================== */
+        #win-screen { background: #FFDE00; z-index: 70; overflow: hidden; }
+        .win-trophy { font-size: 64px; margin-bottom: 8px; animation: trophyBounce 1.5s ease infinite alternate; }
+        @keyframes trophyBounce { from { transform: translateY(0) scale(1); } to { transform: translateY(-8px) scale(1.05); } }
+        #win-screen h2 {
+            color: #009C3B; font-size: 54px; font-weight: 900; text-transform: uppercase;
+            text-shadow: 5px 5px 0 #002776; margin-bottom: 8px; text-align: center;
+        }
+        #win-msg { color: #002776; font-size: 18px; font-weight: 800; margin-bottom: 14px; text-align: center; max-width: 520px; line-height: 1.5; }
+
+        /* Win ranking */
+        #win-ranking {
+            background: #002776; border: 4px solid #009C3B;
+            padding: 14px 26px; margin-bottom: 18px; min-width: 330px;
+            box-shadow: 6px 6px 0 rgba(0,0,0,0.25);
+        }
+        #win-ranking h3 {
+            color: #FFDE00; font-size: 12px; font-weight: 900;
+            text-transform: uppercase; letter-spacing: 2px;
+            border-bottom: 1px solid rgba(255,222,0,0.25); padding-bottom: 7px; margin-bottom: 9px;
+        }
+        .rank-row { display: flex; align-items: center; gap: 11px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.08); animation: fadeUp .4s ease both; }
+        .rank-row:last-child { border-bottom: none; }
+        .rank-num { font-size: 18px; font-weight: 900; color: rgba(255,255,255,0.45); width: 26px; text-align: center; }
+        .rank-num.gold   { color: #FFD700; }
+        .rank-num.silver { color: #C0C0C0; }
+        .rank-num.bronze { color: #CD7F32; }
+        .rank-dot { width: 15px; height: 15px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.6); flex-shrink: 0; }
+        .rank-name { font-size: 14px; font-weight: 800; color: #FFF; flex: 1; }
+        .rank-casa { font-size: 12px; font-weight: 900; color: rgba(255,222,0,0.8); }
+
+        /* Confetti */
+        .confete {
+            position: absolute; animation: cair linear infinite; border-radius: 2px;
+        }
+        @keyframes cair {
+            0%   { transform: translateY(-20px) rotate(0deg);   opacity: 1; }
+            100% { transform: translateY(800px) rotate(720deg); opacity: 0; }
+        }
+
+        /* ===================== ANIMATIONS ===================== */
+        @keyframes screenFade { from { opacity: 0; } to { opacity: 1; } }
+        #menu          { animation: screenFade .3s ease both; }
+        #player-select { animation: screenFade .3s ease both; }
+        #win-screen    { animation: screenFade .3s ease both; }
+
+        @keyframes titleDrop {
+            0%   { opacity: 0; transform: rotate(-1.5deg) translateY(-55px) scale(0.85); }
+            65%  { transform: rotate(-1.5deg) translateY(7px) scale(1.02); }
+            100% { opacity: 1; transform: rotate(-1.5deg) translateY(0) scale(1); }
+        }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .title-box  { animation: titleDrop .65s cubic-bezier(.34,1.4,.64,1) both; }
+        .menu-sub   { animation: fadeUp .4s .38s ease both; }
+        .menu-btn-1 { animation: fadeUp .4s .52s ease both; }
+        .menu-btn-2 { animation: fadeUp .4s .66s ease both; }
+        .info-btn   { animation: fadeUp .4s .78s ease both; }
+
+        @keyframes cardIn { from { opacity: 0; transform: translateY(30px) scale(0.93); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .event-card { animation: cardIn .3s cubic-bezier(.34,1.3,.64,1) both; }
+
+        @keyframes dieBounce {
+            0%   { transform: scale(1.3); }
+            55%  { transform: scale(0.87); }
+            78%  { transform: scale(1.09); }
+            100% { transform: scale(1); }
+        }
+        .die-bounce { animation: dieBounce .48s cubic-bezier(.34,1.4,.64,1) both; }
+
+        @keyframes blockIn {
+            0%   { opacity: 0; transform: scale(1.2); }
+            55%  { transform: scale(0.96); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .block-enter { animation: blockIn .5s cubic-bezier(.22,1,.36,1) both; }
+
+        @keyframes countTick { from { transform: scale(1.65); opacity: 0.25; } to { transform: scale(1); opacity: 1; } }
+        .count-tick { animation: countTick .4s cubic-bezier(.34,1.4,.64,1) both; }
+
+        @keyframes turnFlash {
+            0%   { transform: scaleY(1.1); opacity: 0.4; }
+            100% { transform: scaleY(1);   opacity: 1; }
+        }
+        .turn-flash { animation: turnFlash .4s cubic-bezier(.34,1.4,.64,1) both; }
+
+        @keyframes winDrop {
+            0%   { opacity: 0; transform: translateY(-44px) scale(0.78); }
+            65%  { transform: translateY(9px) scale(1.05); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        #win-screen .win-trophy     { animation: winDrop .6s .0s cubic-bezier(.34,1.56,.64,1) both; }
+        #win-screen h2              { animation: winDrop .7s .1s cubic-bezier(.34,1.56,.64,1) both; }
+        #win-screen #win-msg        { animation: fadeUp .5s .38s ease both; }
+        #win-screen #win-ranking    { animation: fadeUp .5s .5s ease both; }
+        #win-screen .btn            { animation: fadeUp .5s .68s ease both; }
+
+        #player-select .ps-title    { animation: fadeUp .4s .1s ease both; }
+        #player-select .player-opts { animation: fadeUp .4s .2s ease both; }
+        #player-select #name-form   { animation: fadeUp .4s .28s ease both; }
+        #player-select .ps-desc     { animation: fadeUp .4s .35s ease both; }
+        #player-select .btn         { animation: fadeUp .4s .42s ease both; }
+
+        @keyframes diceHit {
+            0%   { box-shadow: 0 6px 18px rgba(0,0,0,0.5), 0 0 0 0 rgba(255,222,0,0); }
+            30%  { box-shadow: 0 6px 18px rgba(0,0,0,0.5), 0 0 0 16px rgba(255,222,0,0.5); }
+            100% { box-shadow: 0 6px 18px rgba(0,0,0,0.5), 0 0 0 0 rgba(255,222,0,0); }
+        }
+        .dice-hit { animation: diceHit .55s ease both; }
+
+        /* Board flash overlay */
+        #board-flash {
+            position: absolute; top: 0; left: 0; width: 750px; height: 768px;
+            pointer-events: none; z-index: 18; opacity: 0;
+            transition: opacity .08s;
+        }
+        /* ===================== PARTICLES ===================== */
+        #particle-canvas {
+            position: absolute; top: 0; left: 0;
+            pointer-events: none; z-index: 19;
+        }
+
+        /* ===================== DICE VALUE POP ===================== */
+        #dice-val-pop {
+            position: absolute; top: 38%; left: 50%;
+            transform: translate(-50%,-50%);
+            font-size: 120px; font-weight: 900; color: #FFDE00;
+            text-shadow: 0 0 44px rgba(255,222,0,0.55), 6px 6px 0 #002776;
+            pointer-events: none; z-index: 22; opacity: 0;
+            font-family: 'Nunito', sans-serif; line-height: 1;
+        }
+        @keyframes diceValPop {
+            0%   { opacity: 0; transform: translate(-50%,-50%) scale(0.3); }
+            22%  { opacity: 1; transform: translate(-50%,-50%) scale(1.25); }
+            58%  { opacity: 0.85; transform: translate(-50%,-50%) scale(1.0); }
+            100% { opacity: 0; transform: translate(-50%,-50%) scale(0.72); }
+        }
+        .dice-val-anim { animation: diceValPop 1.1s cubic-bezier(.34,1.3,.64,1) both; }
+
+        /* ===================== EVENT PLAYER STRIP ===================== */
+        .event-player-strip {
+            padding: 5px 20px; font-size: 10.5px; font-weight: 900;
+            text-transform: uppercase; letter-spacing: 1.5px;
+            display: flex; align-items: center; justify-content: center; gap: 7px;
+            background: rgba(0,0,0,0.055); border-bottom: 1px solid rgba(0,0,0,0.09);
+        }
+        .event-player-dot {
+            width: 11px; height: 11px; border-radius: 50%;
+            border: 2px solid rgba(0,0,0,0.15); flex-shrink: 0;
+        }
+
+        /* ===================== WIN STATS ===================== */
+        #win-stats {
+            display: flex; gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
+            justify-content: center;
+        }
+        .win-stat-box {
+            background: rgba(0,39,118,0.88); border: 2px solid #009C3B;
+            padding: 8px 18px; text-align: center; min-width: 84px;
+            box-shadow: 3px 3px 0 rgba(0,0,0,0.2);
+        }
+        .win-stat-num { color: #FFDE00; font-size: 22px; font-weight: 900; display: block; }
+        .win-stat-label { color: rgba(255,255,255,0.58); font-size: 9px; text-transform: uppercase; letter-spacing: 1px; display: block; margin-top: 2px; }
+
+    </style>
+</head>
+<body>
+<div id="game-wrap">
+
+    <!-- ============ MENU ============ -->
+    <div id="menu" class="screen">
+        <div class="title-box"><h1>ONU em Jogo</h1></div>
+        <p class="menu-sub">Jogo educativo interdisciplinar</p>
+        <button class="btn menu-btn-1" onclick="goTo('player-select')">▶ Iniciar</button>
+        <button class="btn btn-yellow menu-btn-2" onclick="showModal('credits')">Créditos</button>
+        <div class="info-btn" onclick="showModal('rules')">?</div>
+    </div>
+
+    <!-- ============ PLAYER SELECTION ============ -->
+    <div id="player-select" class="screen hidden">
+        <p class="ps-title">Quantidade de Jogadores</p>
+        <div class="player-opts">
+            <button class="player-opt" id="opt-2" onclick="chooseCount(2)">2</button>
+            <button class="player-opt" id="opt-3" onclick="chooseCount(3)">3</button>
+            <button class="player-opt" id="opt-4" onclick="chooseCount(4)">4</button>
+        </div>
+        <div id="name-form"></div>
+        <p class="ps-desc">Personalize os nomes (opcional)</p>
+        <button class="btn btn-yellow" onclick="startGame()">▶ Começar Missão</button>
+        <button class="btn btn-red btn-sm" style="margin-top:4px;" onclick="goTo('menu')">Voltar</button>
+    </div>
+
+    <!-- ============ GAME BOARD ============ -->
+    <div id="game-board" class="screen hidden">
+        <div id="canvas-area">
+            <canvas id="board-canvas" width="750" height="768"></canvas>
+            <div id="board-flash"></div>
+            <canvas id="particle-canvas" width="750" height="768"></canvas>
+            <div id="dice-val-pop"></div>
+            <div id="turn-transition"></div>
+            <div id="event-overlay" class="hidden"></div>
+        </div>
+        <div id="ctrl-panel">
+            <div id="turn-box" style="background:#FFDE00;color:#000;">Vez do Amarelo</div>
+            <div id="panel-meta">
+                <span id="turn-counter">Turno 1</span>
+                <button id="mute-btn" onclick="toggleMute()" title="Som">🔊</button>
+            </div>
+            <div id="dice-wrap">
+                <canvas id="dice-canvas" width="96" height="96"></canvas>
+                <div id="dice-history"><span class="hist-label">últimas rolagens</span></div>
+                <button class="btn" id="dice-btn" onclick="rollDice()">🎲 Rolar Dado</button>
+                <div id="space-hint">[ Espaço ] para rolar</div>
+            </div>
+            <div id="ultimo-evento"><p>—</p></div>
+            <div id="player-list"><h4>Posições</h4></div>
+            <div id="legend">
+                <h4>Legenda</h4>
+                <div class="leg-row"><div class="leg-dot" style="background:#4ADE80;"></div><span class="leg-txt"><strong>2X</strong> — Role de novo</span></div>
+                <div class="leg-row"><div class="leg-dot" style="background:#F87171;"></div><span class="leg-txt"><strong>✕</strong> — Perde o turno</span></div>
+                <div class="leg-row"><div class="leg-dot" style="background:#60A5FA;"></div><span class="leg-txt"><strong>🌍</strong> — Evento da ONU</span></div>
+                <div class="leg-row"><div class="leg-dot" style="background:#FB923C;"></div><span class="leg-txt"><strong>🏪</strong> — Arrisque o dado!</span></div>
+                <div class="leg-row"><div class="leg-dot" style="background:#A78BFA;"></div><span class="leg-txt"><strong>?</strong> — Desafio (A/B/C/D)</span></div>
+            </div>
+            <button class="btn btn-red btn-sm" style="margin-top:auto;" onclick="confirmExit()">✕ Sair do Jogo</button>
+        </div>
+    </div>
+
+    <!-- ============ WIN SCREEN ============ -->
+    <div id="win-screen" class="screen hidden">
+        <div class="win-trophy">🏆</div>
+        <h2>Parabéns!</h2>
+        <p id="win-msg">Jogador venceu!</p>
+        <div id="win-ranking"></div>
+        <div id="win-stats"></div>
+        <button class="btn" onclick="goTo('menu')">▶ Jogar Novamente</button>
+    </div>
+
+    <!-- ============ BLOCK SCREEN ============ -->
+    <div id="block-screen" class="hidden">
+        <div class="block-icon">
+            <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
+                <rect x="10" y="22" width="28" height="20" rx="3" stroke="white" stroke-width="3.5"/>
+                <path d="M15 22V16a9 9 0 0118 0v6" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="24" cy="31" r="3.5" fill="white"/>
+            </svg>
+        </div>
+        <div id="block-msg">Perdeu o turno!</div>
+        <div id="block-sub">O próximo turno será pulado.</div>
+        <div id="block-count">4</div>
+        <button id="block-skip" onclick="skipBlock()">Pular ▶</button>
+    </div>
+
+    <!-- ============ CONFIRM EXIT ============ -->
+    <div id="confirm-exit" class="overlay hidden">
+        <div class="modal">
+            <h2>Encerrar Partida?</h2>
+            <p>O progresso atual será perdido. Deseja voltar ao menu principal?</p>
+            <div class="btn-row">
+                <button class="btn btn-red" id="exit-yes">Sair</button>
+                <button class="btn btn-yellow" id="exit-no">Continuar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ CREDITS ============ -->
+    <div id="credits" class="overlay hidden">
+        <div class="modal">
+            <button class="close-btn" onclick="hideModal('credits')">✕</button>
+            <h2>Créditos</h2>
+            <p>Desenvolvido com orgulho pela:</p>
+            <p style="color:#009C3B;font-size:24px;font-weight:900;margin:18px 0;">Galerinha top do 2.º ano D</p>
+            <ul>
+                <li>Ana Clara</li>
+                <li>Ana Júlia Siqueira</li>
+                <li>Júllia Eduarda</li>
+                <li>Mônica Siqueira</li>
+            </ul>
+            <p style="margin-top:20px;font-size:13px;color:#666;">Projeto interdisciplinar — Geografia, Matemática, Sociologia, Filosofia e Artes.</p>
+        </div>
+    </div>
+
+    <!-- ============ RULES ============ -->
+    <div id="rules" class="overlay hidden">
+        <div class="modal" style="max-width:800px;">
+            <button class="close-btn" onclick="hideModal('rules')">✕</button>
+            <h2>Como Jogar</h2>
+            <p><strong>Objetivo:</strong> Ser o primeiro a chegar na casa 60 (sede da ONU), administrando desafios globais e decisões socioeconômicas do Brasil.</p>
+            <p><strong>Dinâmica:</strong> Jogo local — todos compartilham o mesmo computador. Clique em "Rolar Dado" ou pressione <kbd style="background:#EEE;padding:2px 6px;border:1px solid #CCC;border-radius:3px;">Espaço</kbd>.</p>
+            <p style="margin-top:12px;"><strong>Atalhos de teclado:</strong></p>
+            <ul>
+                <li><kbd style="background:#EEE;padding:1px 5px;border:1px solid #CCC;border-radius:3px;font-size:13px;">Espaço</kbd> — Rolar o dado</li>
+                <li><kbd style="background:#EEE;padding:1px 5px;border:1px solid #CCC;border-radius:3px;font-size:13px;">A B C D</kbd> — Responder desafios</li>
+                <li><kbd style="background:#EEE;padding:1px 5px;border:1px solid #CCC;border-radius:3px;font-size:13px;">ESC</kbd> — Fechar janelas</li>
+            </ul>
+            <p style="margin-top:12px;"><strong>Tipos de casas:</strong></p>
+            <ul>
+                <li><strong>🟡 Casas comuns:</strong> Nada acontece. Continue!</li>
+                <li><strong>🟢 2X:</strong> Sorte! Role o dado novamente.</li>
+                <li><strong>🔴 Bloqueio (✕):</strong> Azar! Perde o próximo turno.</li>
+                <li><strong>🔵 Globo (🌍):</strong> Evento da ONU — avança ou recua casas.</li>
+                <li><strong>🟠 Loja (🏪):</strong> Arrisque: dado ≥4 avança 5; dado &lt;4 recua 5.</li>
+                <li><strong>🟣 Desafio (?):</strong> Acerte para avançar 1 casa; erre e perde o turno.</li>
+            </ul>
+            <p style="font-size:13px;color:#666;margin-top:12px;">Cores dos peões: Amarelo, Branco, Verde e Azul. Passe o mouse sobre as casas para ver informações!</p>
+        </div>
+    </div>
+
+</div>
+
+<script>
+// =======================================================
+// ÁUDIO — Web Audio API (procedural)
+// =======================================================
+let audioCtx = null, mutado = false;
+function getAudioCtx() {
+    if (!audioCtx) try { audioCtx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e){}
+    return audioCtx;
+}
+function playBeep(freq, dur, type='sine', vol=0.18, delay=0) {
+    if (mutado) return;
+    const ctx = getAudioCtx(); if (!ctx) return;
+    try {
+        const osc=ctx.createOscillator(), gain=ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.type=type; osc.frequency.setValueAtTime(freq,ctx.currentTime+delay);
+        gain.gain.setValueAtTime(0,ctx.currentTime+delay);
+        gain.gain.linearRampToValueAtTime(vol,ctx.currentTime+delay+0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+delay+dur);
+        osc.start(ctx.currentTime+delay); osc.stop(ctx.currentTime+delay+dur+0.02);
+    } catch(e){}
+}
+function playNoise(dur,vol=0.08) {
+    if (mutado) return;
+    const ctx=getAudioCtx(); if (!ctx) return;
+    try {
+        const buf=ctx.createBuffer(1,ctx.sampleRate*dur,ctx.sampleRate);
+        const d=buf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1);
+        const src=ctx.createBufferSource(), gain=ctx.createGain(), filt=ctx.createBiquadFilter();
+        filt.type='bandpass'; filt.frequency.value=900;
+        src.buffer=buf; src.connect(filt); filt.connect(gain); gain.connect(ctx.destination);
+        gain.gain.setValueAtTime(vol,ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+dur);
+        src.start(); src.stop(ctx.currentTime+dur);
+    } catch(e){}
+}
+const sounds = {
+    roll:   ()=>{ playNoise(0.055,0.09); playBeep(200+Math.random()*90,0.055,'square',0.06); },
+    land:   ()=>{ playBeep(170,0.13,'sine',0.24); playBeep(130,0.22,'sine',0.15,0.09); playNoise(0.08,0.13); },
+    step:   ()=>{ playBeep(580+Math.random()*220,0.035,'sine',0.055); },
+    bonus:  ()=>{ [392,523,659,784,1047,1319].forEach((f,i)=>playBeep(f,0.17,'sine',0.21,i*0.088)); },
+    block:  ()=>{ [220,185,150,120].forEach((f,i)=>playBeep(f,0.22,'sawtooth',0.14,i*0.12)); },
+    correct:()=>{ [523,659,784,1047].forEach((f,i)=>playBeep(f,0.16,'sine',0.2,i*0.09)); },
+    wrong:  ()=>{ [300,250,200].forEach((f,i)=>playBeep(f,0.22,'sawtooth',0.14,i*0.14)); },
+    win:    ()=>{ [523,659,784,1047,784,1047,1319,1047,1319,1568].forEach((f,i)=>playBeep(f,0.22,'sine',0.22,i*0.115)); },
+    globo:  ()=>{ [430,545,660].forEach((f,i)=>playBeep(f,0.14,'sine',0.15,i*0.1)); },
+    click:  ()=>{ playBeep(800,0.06,'sine',0.08); },
+    whoosh: ()=>{ [280,380,520].forEach((f,i)=>playBeep(f,0.055,'sine',0.1,i*0.038)); },
+};
+function toggleMute() {
+    mutado=!mutado;
+    const b=document.getElementById('mute-btn');
+    b.textContent=mutado?'🔇':'🔊'; b.classList.toggle('muted',mutado);
+}
+
+// =======================================================
+// CONSTANTES
+// =======================================================
+const TOTAL=60, COLS=7;
+const XS=[60,160,260,360,460,560,660], Y_BASE=706, ROW_H=82;
+
+const trilha=[];
+for(let t=1;t<=TOTAL;t++){
+    const idx=t-1, row=Math.floor(idx/COLS), col=idx%COLS;
+    const goLeft=(row%2===1);
+    const x=goLeft?XS[COLS-1-col]:XS[col], y=Y_BASE-row*ROW_H;
+    trilha.push({id:t,x,y,tipo:'comum',loja:''});
+}
+[5,34].forEach(n=>trilha[n-1].tipo='2x');
+[12,45].forEach(n=>trilha[n-1].tipo='bloqueio');
+const lojas=[
+    {tile:7,nome:'Bomboniere da Lulu'},{tile:16,nome:'Mercadinho Atacadinho'},
+    {tile:23,nome:'Barzinho do Seu Zé'},{tile:30,nome:'Feirinha de Quinta-Feira'},
+    {tile:38,nome:'Bomboniere da Lulu'},{tile:47,nome:'Mercadinho Atacadinho'},
+    {tile:52,nome:'Barzinho do Seu Zé'},{tile:57,nome:'Feirinha de Quinta-Feira'},
+];
+lojas.forEach(l=>{trilha[l.tile-1].tipo='loja';trilha[l.tile-1].loja=l.nome;});
+[3,9,19,26,41,49,55,59].forEach(n=>trilha[n-1].tipo='globo');
+[6,13,21,28,36,43,50,56].forEach(n=>trilha[n-1].tipo='desafio');
+
+const globos=[
+    {txt:"O IDH do Brasil revelou profundas desigualdades regionais entre o Norte e o Sul. O Conselho da ONU pediu relatórios urgentes. Avance 2 casas.",mod:2},
+    {txt:"O Conselho de Direitos Humanos da ONU parabenizou o Brasil por suas políticas de segurança alimentar. Avance 3 casas!",mod:3},
+    {txt:"Aumento nos índices de violência de gênero em região vulnerável. A ONU convocou reunião emergencial. Recue 3 casas para reorganizar o apoio.",mod:-3},
+    {txt:"Corte de verbas em saneamento básico reduziu o acesso à água potável nas periferias urbanas. Recue 2 casas.",mod:-2},
+    {txt:"Força-tarefa da ONU apoiou a erradicação de trabalho análogo à escravidão em fazenda do interior brasileiro. Avance 4 casas!",mod:4},
+    {txt:"Crescimento do desemprego entre populações tradicionais por falta de inclusão digital. Recue 4 casas.",mod:-4},
+    {txt:"O Brasil assinou novo pacto internacional para proteger defensores dos direitos humanos. Avance 2 casas!",mod:2},
+    {txt:"A demora na demarcação de terras indígenas gerou conflitos territoriais reportados à ONU. Recue 3 casas.",mod:-3},
+    {txt:"Crise climática provocou severas secas no Nordeste, comprometendo a segurança hídrica de milhões. A ONU ativou fundo emergencial. Recue 2 casas para reorganizar a resposta.",mod:-2},
+    {txt:"O Brasil atingiu meta histórica: 97% das crianças matriculadas na educação básica. Reconhecimento da UNESCO — avance 3 casas!",mod:3},
+    {txt:"Surto de doenças negligenciadas em área de fronteira foi contido graças à cooperação entre Ministério da Saúde e OMS. Avance 2 casas!",mod:2},
+    {txt:"Desmatamento recorde na Amazônia gerou pressão internacional na COP e ameaça de sanções comerciais. Recue 4 casas.",mod:-4},
+    {txt:"Programa de inclusão digital levou internet de alta velocidade a 500 comunidades rurais isoladas. ONU destacou como modelo global — avance 3 casas!",mod:3},
+    {txt:"Auditoria revelou que mulheres recebem em média 20% menos que homens nas mesmas funções. A OIT convocou reunião de urgência. Recue 3 casas.",mod:-3},
+    {txt:"Brasil ratificou a Convenção sobre os Direitos da Criança e ampliou programas de combate ao trabalho infantil. Avance 2 casas!",mod:2},
+    {txt:"Conflitos por recursos hídricos em região de fronteira geraram crise humanitária reportada ao Alto Comissariado da ONU. Recue 3 casas.",mod:-3},
+];
+
+const desafios=[
+    {q:"A taxa de desigualdade de uma comunidade caiu de 40% para 30%. Qual foi a redução percentual em relação à taxa inicial?",opts:["10%","25%","20%","30%"],ans:1,exp:"A redução foi de 10 pontos. Em relação à taxa inicial de 40%: 10/40 = 25%."},
+    {q:"Em pesquisa com 200 pessoas, a média de idade dos afetados por exclusão era 18 anos. Ao adicionar 2 pessoas de 48 anos, qual é a nova média aproximada?",opts:["18,3 anos","20,1 anos","19,5 anos","22,0 anos"],ans:0,exp:"Total anterior: 200×18=3.600. Novo total: 3.600+96=3.696. Média: 3.696÷202 ≈ 18,3 anos."},
+    {q:"Qual o principal documento da ONU, adotado em 1948, que garante a dignidade de todos os seres humanos?",opts:["Tratado de Versalhes","Declaração Universal dos Direitos Humanos","Carta da Terra","Pacto de San José"],ans:1,exp:"A DUDH foi adotada em 10 de dezembro de 1948 pela Assembleia Geral da ONU."},
+    {q:"Uma cooperativa pegou empréstimo de R$ 1.000,00 a juros simples de 5% ao mês. Quanto pagará de juros em 3 meses?",opts:["R$ 50,00","R$ 100,00","R$ 150,00","R$ 200,00"],ans:2,exp:"Juros = 1.000 × 0,05 × 3 = R$ 150,00."},
+    {q:"Se 15% de 80.000 pessoas vivem em extrema vulnerabilidade, quantas pessoas estão nessa situação?",opts:["8.000","12.000","15.000","10.000"],ans:1,exp:"80.000 × 0,15 = 12.000 pessoas."},
+    {q:"A Declaração Universal dos Direitos Humanos afirma que a educação deve ser:",opts:["Gratuita ao menos no nível fundamental","Paga para quem tem alta renda","Opcional durante a infância","Focada apenas em formação técnica"],ans:0,exp:"Artigo 26 da DUDH: 'A instrução será gratuita, pelo menos nos graus elementares e fundamentais.'"},
+    {q:"Quantos Objetivos de Desenvolvimento Sustentável (ODS) compõem a Agenda 2030 da ONU?",opts:["8","15","17","21"],ans:2,exp:"A Agenda 2030 da ONU possui 17 ODS e 169 metas, adotados em setembro de 2015 por 193 países."},
+    {q:"Uma empresa tem 240 funcionários. 30% são mulheres e 1/4 das mulheres ocupam cargos de liderança. Quantas mulheres lideram?",opts:["18","60","72","30"],ans:0,exp:"30% de 240 = 72 mulheres. 1/4 de 72 = 18 mulheres em cargos de liderança."},
+    {q:"O Brasil abriga aproximadamente qual porcentagem da biodiversidade mundial?",opts:["5%","10%","20%","35%"],ans:2,exp:"O Brasil é o país com maior biodiversidade do planeta, abrigando cerca de 20% de todas as espécies conhecidas."},
+    {q:"A Convenção de 1951 define como refugiado aquele que:",opts:["Saiu voluntariamente em busca de emprego melhor","Foge por perseguição de raça, religião, nacionalidade ou grupo social","Deixou o país exclusivamente por razões econômicas","Migrou temporariamente para estudar no exterior"],ans:1,exp:"A Convenção de 1951 (e seu Protocolo de 1967) reconhece como refugiado quem sofre perseguição por raça, religião, nacionalidade, grupo social ou opinião política."},
+    {q:"Se o PIB per capita nominal de uma cidade é R$ 24.000/ano e a inflação foi de 6%, qual é o PIB per capita real aproximado?",opts:["R$ 24.000","R$ 22.641","R$ 25.440","R$ 20.000"],ans:1,exp:"PIB real = 24.000 ÷ 1,06 ≈ R$22.641. O poder de compra cai quando o PIB nominal não supera a inflação."},
+    {q:"No Brasil, qual é a estrutura oficial da separação dos três poderes do Estado?",opts:["Executivo, Legislativo e Judiciário","Militar, Político e Econômico","Federal, Estadual e Municipal","Monárquico, Parlamentar e Jurídico"],ans:0,exp:"A Constituição de 1988 estabelece no Artigo 2º que são poderes da União, independentes e harmônicos entre si, o Executivo, o Legislativo e o Judiciário."},
+    {q:"Segundo a ONU, aproximadamente quantas pessoas no mundo não têm acesso a água potável segura?",opts:["500 milhões","1 bilhão","2 bilhões","4 bilhões"],ans:2,exp:"Segundo dados da ONU/OMS, cerca de 2 bilhões de pessoas ainda carecem de acesso a água potável gerida de forma segura."},
+    {q:"Em que ano o Brasil aboliu oficialmente a escravidão, tornando-se o último país das Américas a fazê-lo?",opts:["1850","1871","1888","1889"],ans:2,exp:"A Lei Áurea, assinada pela Princesa Isabel em 13 de maio de 1888, aboliu a escravidão no Brasil."},
+    {q:"Em pesquisa com 8.000 crianças, 15% estão em situação de trabalho infantil. Quantas crianças são afetadas?",opts:["800","1.000","1.200","1.500"],ans:2,exp:"15% de 8.000 = 1.200 crianças em situação de trabalho infantil — violação grave dos direitos previstos na DUDH."},
+    {q:"Qual órgão da ONU tem responsabilidade primária pela manutenção da paz e segurança internacional?",opts:["Assembleia Geral","Conselho de Segurança","Corte Internacional de Justiça","Conselho de Direitos Humanos"],ans:1,exp:"O Conselho de Segurança tem 5 membros permanentes (EUA, Reino Unido, França, Rússia e China) com poder de veto sobre decisões."},
+    {q:"Uma política de cotas é implantada para corrigir desvantagens históricas. Qual conceito sociológico justifica tratar desigualmente os desiguais?",opts:["Equidade","Igualdade formal","Neutralidade","Individualismo"],ans:0,exp:"A equidade busca a justiça social ajustando as condições de partida para garantir que todos tenham as mesmas chances de sucesso."},
+    {q:"O Estado taxa grandes fortunas para investir em saúde pública. Qual conceito ético prioriza o bem-estar coletivo sobre o acúmulo individual?",opts:["Livre mercado","Contrato social","Utilitarismo","Privatização"],ans:2,exp:"O utilitarismo defende que a melhor ação é aquela que busca o máximo bem-estar para o maior número de pessoas na sociedade."},
+];
+
+const COR=['#FFDE00','#FFFFFF','#009C3B','#002776'];
+const NOME=['Amarelo','Branco','Verde','Azul'];
+const TXTCOR=['#000','#333','#FFF','#FFF'];
+const TIPO_COR={
+    '2x':'#16A34A','bloqueio':'#DC2626','globo':'#1D4ED8',
+    'desafio':'#7C3AED','loja':'#D97706','acerto':'#16A34A',
+    'erro':'#DC2626','neutro':'#002776',
+};
+const TIPO_ICON={'2x':'⭐','bloqueio':'🚫','globo':'🌍','desafio':'❓','loja':'🏪','acerto':'✅','erro':'❌','neutro':'📋'};
+
+// =======================================================
+// ESTADO
+// =======================================================
+let numJogadores=2, jogadorAtual=0;
+let posicoes=[], visPosicoes=[], bloqueados=[];
+let jogadorNomes=[...NOME]; // personalizável
+let dadoRolando=false, animando=false;
+let animTimer=null, blockTimer=null, animGeneration=0;
+let diceRollInterval=null, lojaTimer=null, desafioTimer=null, transicaoTimer=null;
+let turnCount=1, diceHistory=[], blockSkipFn=null;
+
+// Idle render loop (para pulsação animada do jogador atual + tooltip)
+let idleLoop=null, mouseX=-1, mouseY=-1, hoveredTile=null;
+
+// Landing pulse
+let landingTile=null, landingAlpha=0, landingAnim=null;
+
+// Flash
+let flashTimer=null;
+
+let globosQueue=[], desafiosQueue=[];
+let totalRolagens=0, somaDados=0;
+let particles=[], partAnimId=null;
+
+function shuffleArray(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function nextGlobo(){if(!globosQueue.length)globosQueue=shuffleArray(globos);return globosQueue.pop();}
+function nextDesafioIdx(){if(!desafiosQueue.length)desafiosQueue=shuffleArray(desafios.map((_,i)=>i));return desafiosQueue.pop();}
+
+// =======================================================
+// PARTÍCULAS
+// =======================================================
+function spawnParticles(x,y,colors,count=16,burst=false){
+    for(let i=0;i<count;i++){
+        const angle=burst?(i/count)*Math.PI*2:Math.random()*Math.PI*2;
+        const spd=burst?(2.5+Math.random()*4.5):(1+Math.random()*3.5);
+        particles.push({
+            x,y,
+            vx:Math.cos(angle)*spd*(0.7+Math.random()*0.6),
+            vy:Math.sin(angle)*spd*(0.7+Math.random()*0.6)-(burst?1.8:0),
+            life:1.0,
+            decay:0.016+Math.random()*0.022,
+            size:3+Math.random()*6,
+            color:colors[Math.floor(Math.random()*colors.length)]
+        });
+    }
+    if(!partAnimId)animateParticles();
+}
+function animateParticles(){
+    particleCtx.clearRect(0,0,750,768);
+    particles=particles.filter(p=>p.life>0);
+    particles.forEach(p=>{
+        p.x+=p.vx; p.y+=p.vy;
+        p.vy+=0.11; p.vx*=0.97;
+        p.life-=p.decay;
+        particleCtx.save();
+        particleCtx.globalAlpha=Math.max(0,p.life);
+        particleCtx.fillStyle=p.color;
+        particleCtx.beginPath();
+        particleCtx.arc(p.x,p.y,Math.max(0.5,p.size*p.life),0,Math.PI*2);
+        particleCtx.fill();
+        particleCtx.restore();
+    });
+    if(particles.length>0){partAnimId=requestAnimationFrame(animateParticles);}
+    else{partAnimId=null;particleCtx.clearRect(0,0,750,768);}
+}
+
+// =======================================================
+// DICE VALUE POP
+// =======================================================
+function showDiceValPop(n){
+    const el=document.getElementById('dice-val-pop');
+    el.textContent=n;
+    el.classList.remove('dice-val-anim');
+    void el.offsetWidth;
+    el.classList.add('dice-val-anim');
+}
+
+// =======================================================
+// PLAYER STRIP HELPER
+// =======================================================
+function playerStripHTML(){
+    const brd=jogadorAtual===1?'#999':'rgba(0,0,0,0.14)';
+    return`<div class="event-player-strip">
+        <div class="event-player-dot" style="background:${COR[jogadorAtual]};border-color:${brd};"></div>
+        <span style="color:#555;">Vez de <strong>${jogadorNomes[jogadorAtual]}</strong></span>
+    </div>`;
+}
+
+// =======================================================
+// CANVAS
+// =======================================================
+const canvas=document.getElementById('board-canvas');
+const ctx=canvas.getContext('2d');
+const diceCanvas=document.getElementById('dice-canvas');
+const dctx=diceCanvas.getContext('2d');
+const partCanvas=document.getElementById('particle-canvas');
+const particleCtx=partCanvas.getContext('2d');
+
+// =======================================================
+// HOVER / IDLE LOOP
+// =======================================================
+canvas.addEventListener('mousemove', e=>{
+    const r=canvas.getBoundingClientRect();
+    mouseX=e.clientX-r.left; mouseY=e.clientY-r.top;
+    let found=null;
+    for(const t of trilha){
+        if(Math.abs(mouseX-t.x)<=22&&Math.abs(mouseY-t.y)<=22){found=t;break;}
+    }
+    if(found!==hoveredTile){
+        hoveredTile=found;
+        canvas.style.cursor=found?'pointer':'default';
+    }
+});
+canvas.addEventListener('mouseleave',()=>{hoveredTile=null;canvas.style.cursor='default';});
+
+function startIdleLoop(){
+    if(idleLoop)return;
+    idleLoop=setInterval(()=>{
+        if(!document.getElementById('game-board').classList.contains('hidden')&&!animando&&!dadoRolando){
+            renderBoard();
+        }
+    },50);
+}
+function stopIdleLoop(){if(idleLoop){clearInterval(idleLoop);idleLoop=null;}}
+
+// =======================================================
+// DADO
+// =======================================================
+const DOTS={
+    1:[[48,48]],
+    2:[[28,28],[68,68]],
+    3:[[28,28],[48,48],[68,68]],
+    4:[[28,28],[68,28],[28,68],[68,68]],
+    5:[[28,28],[68,28],[48,48],[28,68],[68,68]],
+    6:[[26,22],[70,22],[26,48],[70,48],[26,74],[70,74]],
+};
+
+function desenharDado(n, rolando){
+    dctx.clearRect(0,0,96,96);
+
+    // Sombra do dado
+    dctx.shadowColor='rgba(0,0,0,0.35)';
+    dctx.shadowBlur=8; dctx.shadowOffsetY=4;
+
+    // Fundo
+    const grad=dctx.createLinearGradient(0,0,96,96);
+    if(rolando){grad.addColorStop(0,'#C8D4E8');grad.addColorStop(1,'#A8B8D0');}
+    else{grad.addColorStop(0,'#FFFFFF');grad.addColorStop(0.5,'#F8FAFF');grad.addColorStop(1,'#EEF2FA');}
+    dctx.fillStyle=grad;
+    roundRectPath(dctx,4,4,88,88,15);
+    dctx.fill();
+    dctx.shadowColor='transparent'; dctx.shadowBlur=0; dctx.shadowOffsetY=0;
+
+    // Borda
+    dctx.strokeStyle=rolando?'rgba(255,222,0,0.5)':'#FFDE00';
+    dctx.lineWidth=rolando?3.5:5;
+    roundRectPath(dctx,4,4,88,88,15);
+    dctx.stroke();
+
+    // Reflexo superior-esquerdo
+    if(!rolando){
+        const ref=dctx.createLinearGradient(4,4,60,40);
+        ref.addColorStop(0,'rgba(255,255,255,0.85)');
+        ref.addColorStop(1,'rgba(255,255,255,0)');
+        dctx.fillStyle=ref;
+        roundRectPath(dctx,6,6,84,42,12);
+        dctx.fill();
+    }
+
+    if(!n||n==='-'){
+        dctx.fillStyle='#94A3B8'; dctx.fillRect(30,45,36,6);
+        return;
+    }
+
+    const pts=DOTS[n]||[];
+    pts.forEach(([dx,dy])=>{
+        // Sombra do ponto
+        dctx.beginPath(); dctx.arc(dx+1,dy+1,7,0,Math.PI*2);
+        dctx.fillStyle='rgba(0,0,0,0.2)'; dctx.fill();
+        // Ponto principal
+        const dg=dctx.createRadialGradient(dx-2,dy-2,1,dx,dy,8);
+        dg.addColorStop(0,'#4070E0'); dg.addColorStop(1,'#001E5A');
+        dctx.fillStyle=dg;
+        dctx.beginPath(); dctx.arc(dx,dy,7,0,Math.PI*2); dctx.fill();
+        // Brilho no ponto
+        dctx.beginPath(); dctx.arc(dx-2,dy-2,2.5,0,Math.PI*2);
+        dctx.fillStyle='rgba(255,255,255,0.4)'; dctx.fill();
+    });
+}
+desenharDado('-',false);
+
+// =======================================================
+// HELPERS
+// =======================================================
+function roundRectPath(c,x,y,w,h,r){
+    c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.arcTo(x+w,y,x+w,y+r,r);
+    c.lineTo(x+w,y+h-r);c.arcTo(x+w,y+h,x+w-r,y+h,r);c.lineTo(x+r,y+h);
+    c.arcTo(x,y+h,x,y+h-r,r);c.lineTo(x,y+r);c.arcTo(x,y,x+r,y,r);c.closePath();
+}
+function lighten(hex,amt){
+    let c=parseInt(hex.slice(1),16);
+    return`rgb(${Math.min(255,((c>>16)&0xFF)+Math.round(255*amt))},${Math.min(255,((c>>8)&0xFF)+Math.round(255*amt))},${Math.min(255,(c&0xFF)+Math.round(255*amt))})`;
+}
+function darken(hex,amt){
+    let c=parseInt(hex.slice(1),16);
+    return`rgb(${Math.max(0,((c>>16)&0xFF)-Math.round(255*amt))},${Math.max(0,((c>>8)&0xFF)-Math.round(255*amt))},${Math.max(0,(c&0xFF)-Math.round(255*amt))})`;
+}
+
+// =======================================================
+// LANDING PULSE
+// =======================================================
+function iniciarPulsoPouso(tileIdx){
+    landingTile=tileIdx; landingAlpha=1.0;
+    if(landingAnim)cancelAnimationFrame(landingAnim);
+    function fadeOut(){
+        if(landingTile===null)return;
+        landingAlpha-=0.022;
+        if(landingAlpha<=0){landingTile=null;landingAlpha=0;renderBoard();return;}
+        renderBoard(); landingAnim=requestAnimationFrame(fadeOut);
+    }
+    landingAnim=requestAnimationFrame(fadeOut);
+}
+function desenharPulsoPouso(){
+    if(landingTile===null||landingAlpha<=0)return;
+    const t=trilha[landingTile]; if(!t)return;
+    ctx.save();
+    // Múltiplos anéis expansivos
+    for(let ring=0;ring<3;ring++){
+        const a=Math.max(0,landingAlpha-ring*0.28);
+        const radius=26+(1-landingAlpha)*24+ring*10;
+        ctx.beginPath(); ctx.arc(t.x,t.y,radius,0,Math.PI*2);
+        ctx.strokeStyle=`rgba(255,222,0,${a*0.65})`;
+        ctx.lineWidth=3*(1-ring*0.3); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(t.x,t.y,20,0,Math.PI*2);
+    ctx.fillStyle=`rgba(255,222,0,${landingAlpha*0.12})`; ctx.fill();
+    ctx.restore();
+}
+
+// =======================================================
+// FLASH DE TELA
+// =======================================================
+function flashBoard(color, dur=300){
+    const el=document.getElementById('board-flash');
+    el.style.background=color; el.style.opacity='0.55';
+    clearTimeout(flashTimer);
+    flashTimer=setTimeout(()=>{el.style.opacity='0';},dur);
+}
+
+// =======================================================
+// ANIMAÇÃO DE MENU (orbes CSS)
+// =======================================================
+function criarMenuOrbs(){
+    const menu=document.getElementById('menu');
+    menu.querySelectorAll('.menu-orb').forEach(o=>o.remove());
+    const configs=[
+        {anims:['orbFloat1','orbFloat2','orbFloat3'],
+         fills:['rgba(0,39,118,0.07)','rgba(0,156,59,0.08)','rgba(0,39,118,0.05)']},
+    ];
+    for(let i=0;i<14;i++){
+        const el=document.createElement('div');
+        el.className='menu-orb';
+        const size=16+Math.random()*55;
+        const isRing=Math.random()>0.6;
+        const col=Math.random()>0.5?'#002776':'#009C3B';
+        const opacity=0.04+Math.random()*0.1;
+        const animName=['orbFloat1','orbFloat2','orbFloat3'][i%3];
+        el.style.cssText=`
+            width:${size}px;height:${size}px;
+            left:${Math.random()*100}%;top:${Math.random()*100}%;
+            background:${isRing?'transparent':col};
+            border:${isRing?`${1.5+Math.random()*1.5}px solid ${col}`:'none'};
+            opacity:${opacity};
+            animation:${animName} ${9+Math.random()*14}s ${-Math.random()*12}s ease-in-out infinite;
+        `;
+        menu.appendChild(el);
+    }
+}
+
+// =======================================================
+// NAVEGAÇÃO
+// =======================================================
+function goTo(id){
+    clearTimeout(animTimer); clearInterval(blockTimer); animGeneration++;
+    // Cancela todos os timers soltos para evitar que callbacks de partidas antigas
+    // disparem em uma nova partida
+    if(diceRollInterval){clearInterval(diceRollInterval);diceRollInterval=null;dadoRolando=false;}
+    clearTimeout(lojaTimer); lojaTimer=null;
+    clearTimeout(desafioTimer); desafioTimer=null;
+    clearTimeout(transicaoTimer); transicaoTimer=null;
+    blockSkipFn=null;
+    if(partAnimId){cancelAnimationFrame(partAnimId);partAnimId=null;}
+    particles=[]; particleCtx.clearRect(0,0,750,768);
+    if(landingAnim){cancelAnimationFrame(landingAnim);landingAnim=null;landingTile=null;}
+    stopIdleLoop();
+    document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+    document.getElementById(id).classList.remove('hidden');
+    document.getElementById('block-screen').classList.add('hidden');
+    // Garante que overlays de eventos da partida anterior sejam fechados
+    document.getElementById('event-overlay').classList.add('hidden');
+    if(id==='game-board'){renderBoard();startIdleLoop();}
+    if(id==='win-screen')criarConfetes();
+    if(id==='menu')criarMenuOrbs();
+    if(id==='player-select')atualizarNameInputs();
+}
+function showModal(id){sounds.click();document.getElementById(id).classList.remove('hidden');}
+function hideModal(id){document.getElementById(id).classList.add('hidden');}
+
+// =======================================================
+// SELEÇÃO DE JOGADORES / NOMES
+// =======================================================
+function chooseCount(n){
+    numJogadores=n;
+    [2,3,4].forEach(i=>document.getElementById('opt-'+i).classList.toggle('selected',i===n));
+    atualizarNameInputs();
+}
+
+function atualizarNameInputs(){
+    const form=document.getElementById('name-form');
+    form.innerHTML='';
+    for(let i=0;i<numJogadores;i++){
+        const row=document.createElement('div');
+        row.className='name-row';
+        const brd=i===1?'border-color:#999;':'';
+        row.innerHTML=`
+            <div class="name-dot-sel" style="background:${COR[i]};${brd}"></div>
+            <input type="text" id="name-${i}" maxlength="10" class="name-input"
+                placeholder="${NOME[i]}" value="${jogadorNomes[i]!==NOME[i]?jogadorNomes[i]:''}">
+        `;
+        form.appendChild(row);
+    }
+}
+
+// =======================================================
+// INICIAR JOGO
+// =======================================================
+function startGame(){
+    clearTimeout(animTimer);clearInterval(blockTimer);animGeneration++;
+    // Lê nomes personalizados
+    jogadorNomes=[...NOME];
+    for(let i=0;i<numJogadores;i++){
+        const inp=document.getElementById('name-'+i);
+        if(inp&&inp.value.trim())jogadorNomes[i]=inp.value.trim();
+    }
+    posicoes=Array(numJogadores).fill(1);
+    visPosicoes=Array(numJogadores).fill(1);
+    bloqueados=Array(numJogadores).fill(false);
+    jogadorAtual=0;dadoRolando=false;animando=false;blockSkipFn=null;
+    turnCount=1;diceHistory=[];landingTile=null;landingAlpha=0;
+    globosQueue=[];desafiosQueue=[];totalRolagens=0;somaDados=0;
+    particles=[];if(partAnimId){cancelAnimationFrame(partAnimId);partAnimId=null;}
+    particleCtx.clearRect(0,0,750,768);
+    desenharDado('-',false);
+    document.getElementById('dice-btn').disabled=false;
+    document.getElementById('ultimo-evento').innerHTML='<p>—</p>';
+    atualizarHistoricoDado();
+    goTo('game-board');
+    atualizarPainel();
+}
+
+// =======================================================
+// RENDERIZAÇÃO DO TABULEIRO
+// =======================================================
+function renderBoard(){
+    ctx.clearRect(0,0,750,768);
+
+    // ---- Fundo feltro com gradiente rico ----
+    const bg=ctx.createLinearGradient(0,0,750,768);
+    bg.addColorStop(0,'#2a5232'); bg.addColorStop(0.5,'#21411f'); bg.addColorStop(1,'#1a3318');
+    ctx.fillStyle=bg; ctx.fillRect(0,0,750,768);
+
+    // Padrão de diagonal sutil (textura feltro)
+    ctx.strokeStyle='rgba(0,0,0,0.07)'; ctx.lineWidth=1;
+    for(let x=-768;x<750;x+=18){
+        ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+768,768);ctx.stroke();
+    }
+
+    // ---- Borda decorativa multicamada (cores do Brasil) ----
+    // Verde externo
+    ctx.strokeStyle='#009C3B'; ctx.lineWidth=7;
+    ctx.strokeRect(4,4,742,760);
+    // Amarelo
+    ctx.strokeStyle='#FFDE00'; ctx.lineWidth=4;
+    ctx.strokeRect(10,10,730,748);
+    // Azul interno
+    ctx.strokeStyle='rgba(0,39,118,0.55)'; ctx.lineWidth=2;
+    ctx.strokeRect(14,14,722,740);
+
+    // ---- Marca d'água ONU no centro ----
+    ctx.save();
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    // Círculo de fundo
+    ctx.beginPath(); ctx.arc(375,390,78,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,222,0,0.04)'; ctx.fill();
+    ctx.strokeStyle='rgba(255,222,0,0.07)'; ctx.lineWidth=2; ctx.stroke();
+    // Texto
+    ctx.fillStyle='rgba(255,222,0,0.09)';
+    ctx.font='900 88px Nunito,sans-serif';
+    ctx.fillText('ONU',375,382);
+    ctx.font='bold 14px Nunito,sans-serif';
+    ctx.fillStyle='rgba(255,222,0,0.07)';
+    ctx.fillText('em Jogo',375,440);
+    ctx.restore();
+
+    // ---- Trilha — sombra ----
+    ctx.strokeStyle='rgba(0,0,0,0.4)'; ctx.lineWidth=22;
+    ctx.lineJoin='round'; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(trilha[0].x+3,trilha[0].y+3);
+    for(let i=1;i<TOTAL;i++) ctx.lineTo(trilha[i].x+3,trilha[i].y+3);
+    ctx.stroke();
+
+    // Trilha — faixa larga âmbar
+    ctx.strokeStyle='rgba(255,200,0,0.45)'; ctx.lineWidth=18;
+    ctx.beginPath(); ctx.moveTo(trilha[0].x,trilha[0].y);
+    for(let i=1;i<TOTAL;i++) ctx.lineTo(trilha[i].x,trilha[i].y);
+    ctx.stroke();
+
+    // Trilha — linha central fina brilhante
+    ctx.strokeStyle='rgba(255,235,80,0.95)'; ctx.lineWidth=3;
+    ctx.setLineDash([8,6]);
+    ctx.beginPath(); ctx.moveTo(trilha[0].x,trilha[0].y);
+    for(let i=1;i<TOTAL;i++) ctx.lineTo(trilha[i].x,trilha[i].y);
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // ---- Setas de direção nas viradas de linha ----
+    for(let row=0;row<9;row++){
+        const lastOfRow=Math.min((row+1)*COLS-1,TOTAL-1);
+        const firstOfNext=lastOfRow+1;
+        if(firstOfNext<TOTAL){
+            const t1=trilha[lastOfRow], t2=trilha[firstOfNext];
+            desenharSetaDir(t1.x,t1.y,t2.x,t2.y,0.5);
+        }
+        // Seta no meio de cada linha
+        const mid=Math.floor(row*COLS+COLS/2);
+        if(mid+1<TOTAL){
+            desenharSetaDir(trilha[mid].x,trilha[mid].y,trilha[mid+1].x,trilha[mid+1].y,0.35);
+        }
+    }
+
+    // ---- Destaque pulsante do jogador atual ----
+    if(visPosicoes.length>0){
+        const pulse=(Math.sin(Date.now()*0.0035)+1)/2; // 0→1 suave
+        const vpAtual=Math.round(visPosicoes[jogadorAtual]);
+        const tAtual=trilha[Math.min(Math.max(vpAtual-1,0),TOTAL-1)];
+        ctx.save();
+        // Halo externo pulsante
+        ctx.beginPath(); ctx.arc(tAtual.x,tAtual.y,28+pulse*6,0,Math.PI*2);
+        ctx.fillStyle=`rgba(255,222,0,${0.08+pulse*0.14})`; ctx.fill();
+        // Anel pontilhado
+        ctx.beginPath(); ctx.arc(tAtual.x,tAtual.y,25+pulse*4,0,Math.PI*2);
+        ctx.strokeStyle=`rgba(255,222,0,${0.4+pulse*0.4})`;
+        ctx.lineWidth=2; ctx.setLineDash([4,3]); ctx.stroke(); ctx.setLineDash([]);
+        ctx.restore();
+    }
+
+    // ---- Casas ----
+    trilha.forEach(t=>desenharCasa(t));
+
+    // ---- Efeito de pouso ----
+    desenharPulsoPouso();
+
+    // ---- Labels ----
+    ctx.textAlign='center'; ctx.textBaseline='top';
+    ctx.fillStyle='rgba(255,255,255,0.9)';
+    ctx.font='bold 11px Nunito,sans-serif';
+    ctx.fillText('INÍCIO',trilha[0].x,trilha[0].y+24);
+
+    // ---- Bandeira fim ----
+    desenharFimBandeira(trilha[TOTAL-1].x,trilha[TOTAL-1].y);
+
+    // ---- Peões ----
+    // Calcula ranking para exibir coroa
+    const posRank=[...posicoes].map((p,i)=>({i,p})).sort((a,b)=>b.p-a.p);
+    const leader=posRank[0]?.i;
+    for(let p=numJogadores-1;p>=0;p--) desenharPeao(p,p===leader);
+
+    // ---- Tooltip ----
+    if(hoveredTile) desenharTooltip(hoveredTile);
+}
+
+function desenharSetaDir(x1,y1,x2,y2,opacity=0.45){
+    const dx=x2-x1, dy=y2-y1;
+    const len=Math.sqrt(dx*dx+dy*dy);
+    const mx=x1+dx*0.5, my=y1+dy*0.5;
+    const ux=dx/len, uy=dy/len;
+    const s=8;
+    ctx.save();
+    ctx.fillStyle=`rgba(255,255,255,${opacity})`;
+    ctx.beginPath();
+    ctx.moveTo(mx+ux*s,my+uy*s);
+    ctx.lineTo(mx-uy*s*0.7-ux*s,my+ux*s*0.7-uy*s);
+    ctx.lineTo(mx+uy*s*0.7-ux*s,my-ux*s*0.7-uy*s);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+}
+
+function desenharTooltip(tile){
+    const labels={
+        'comum':`Casa ${tile.id} — comum`,
+        '2x':`Casa ${tile.id} — Role de novo!`,
+        'bloqueio':`Casa ${tile.id} — Perde o turno`,
+        'globo':`Casa ${tile.id} — Evento da ONU`,
+        'loja':`Casa ${tile.id} — ${tile.loja}`,
+        'desafio':`Casa ${tile.id} — Desafio!`,
+    };
+    const txt=labels[tile.tipo]||`Casa ${tile.id}`;
+    ctx.save();
+    ctx.font='bold 11px Nunito,sans-serif';
+    const tw=ctx.measureText(txt).width;
+    const bw=tw+20, bh=24;
+    let bx=tile.x-bw/2, by=tile.y-40;
+    bx=Math.max(8,Math.min(bx,742-bw));
+    by=Math.max(8,by);
+    // Shadow
+    ctx.fillStyle='rgba(0,0,0,0.3)';
+    roundRectPath(ctx,bx+2,by+2,bw,bh,5); ctx.fill();
+    // Background
+    ctx.fillStyle='rgba(10,20,50,0.9)';
+    roundRectPath(ctx,bx,by,bw,bh,5); ctx.fill();
+    ctx.strokeStyle='rgba(255,222,0,0.5)'; ctx.lineWidth=1.5;
+    roundRectPath(ctx,bx,by,bw,bh,5); ctx.stroke();
+    // Text
+    ctx.fillStyle='#FFF'; ctx.textAlign='left'; ctx.textBaseline='middle';
+    ctx.fillText(txt,bx+10,by+bh/2);
+    ctx.restore();
+}
+
+function desenharCasa(casa){
+    const{x,y,tipo,id}=casa;
+    const hs=22, r=6;
+    ctx.save(); ctx.translate(x,y);
+
+    // Sombra (blur fake via múltiplos fills)
+    ctx.fillStyle='rgba(0,0,0,0.22)';
+    roundRectPath(ctx,-hs+4,-hs+4,hs*2,hs*2,r); ctx.fill();
+    ctx.fillStyle='rgba(0,0,0,0.12)';
+    roundRectPath(ctx,-hs+6,-hs+6,hs*2,hs*2,r); ctx.fill();
+
+    const TIPO_BG={'comum':'#FFDE00','2x':'#22C55E','bloqueio':'#EF4444','globo':'#3B82F6','loja':'#F97316','desafio':'#8B5CF6'};
+    const bg=TIPO_BG[tipo]||'#FFDE00';
+
+    // Fundo com gradiente
+    const tg=ctx.createLinearGradient(-hs,-hs,hs,hs);
+    tg.addColorStop(0,lighten(bg,0.22));
+    tg.addColorStop(0.5,lighten(bg,0.08));
+    tg.addColorStop(1,bg);
+    ctx.fillStyle=tg;
+    roundRectPath(ctx,-hs,-hs,hs*2,hs*2,r); ctx.fill();
+
+    // Borda
+    ctx.strokeStyle=darken(bg,0.28); ctx.lineWidth=2;
+    roundRectPath(ctx,-hs,-hs,hs*2,hs*2,r); ctx.stroke();
+
+    // Brilho superior (specullar)
+    const gloss=ctx.createLinearGradient(-hs,-hs,hs,-hs+14);
+    gloss.addColorStop(0,'rgba(255,255,255,0.45)');
+    gloss.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.fillStyle=gloss;
+    roundRectPath(ctx,-hs+2,-hs+2,hs*2-4,13,3); ctx.fill();
+
+    // ---- Símbolos ----
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+
+    if(tipo==='2x'){
+        // Estrela + texto
+        drawStar(ctx,0,-2,6,11,5,'#166534');
+        ctx.fillStyle='#14532D'; ctx.font='bold 9px Nunito,sans-serif';
+        ctx.fillText('2X',0,9);
+    } else if(tipo==='bloqueio'){
+        // Círculo com X
+        ctx.strokeStyle='#7F1D1D'; ctx.lineWidth=3; ctx.lineCap='round';
+        ctx.beginPath(); ctx.arc(0,0,11,0,Math.PI*2); ctx.stroke();
+        ctx.lineWidth=3.5;
+        ctx.beginPath();ctx.moveTo(-7,-7);ctx.lineTo(7,7);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(7,-7);ctx.lineTo(-7,7);ctx.stroke();
+    } else if(tipo==='loja'){
+        // Tenda/toldo
+        ctx.fillStyle='rgba(0,0,0,0.18)';
+        ctx.fillRect(-13,-hs+2,26,7);
+        ctx.fillStyle='#7C2D12'; ctx.font='bold 7.5px Nunito,sans-serif';
+        ctx.fillText('LOJA',0,2);
+        // Stripes no toldo
+        ctx.strokeStyle='rgba(255,255,255,0.3)'; ctx.lineWidth=1;
+        for(let sx=-10;sx<14;sx+=4){
+            ctx.beginPath();ctx.moveTo(sx,-hs+2);ctx.lineTo(sx-2,-hs+9);ctx.stroke();
+        }
+    } else if(tipo==='globo'){
+        // Globo preenchido
+        ctx.fillStyle='rgba(30,58,138,0.6)';
+        ctx.beginPath(); ctx.arc(0,0,11,0,Math.PI*2); ctx.fill();
+        ctx.strokeStyle='#DBEAFE'; ctx.lineWidth=1.5;
+        ctx.beginPath(); ctx.arc(0,0,11,0,Math.PI*2); ctx.stroke();
+        ctx.beginPath();ctx.moveTo(-11,0);ctx.lineTo(11,0);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(0,11);ctx.stroke();
+        ctx.beginPath();ctx.ellipse(0,0,5.5,11,0,0,Math.PI*2);ctx.stroke();
+        // Brilho
+        ctx.fillStyle='rgba(255,255,255,0.25)';
+        ctx.beginPath();ctx.ellipse(-3,-4,4,3,-0.4,0,Math.PI*2);ctx.fill();
+    } else if(tipo==='desafio'){
+        // ? em círculo
+        ctx.fillStyle='rgba(109,40,217,0.4)';
+        ctx.beginPath();ctx.arc(0,0,11,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#1E0442'; ctx.font='900 19px Nunito,sans-serif';
+        ctx.fillText('?',0,2);
+    }
+
+    // Número (canto sup-esq)
+    ctx.textAlign='left'; ctx.textBaseline='top';
+    ctx.fillStyle='rgba(0,0,0,0.45)'; ctx.font='700 7.5px Nunito,sans-serif';
+    ctx.fillText(id,-hs+3,-hs+3);
+
+    ctx.restore();
+}
+
+function drawStar(ctx,cx,cy,ri,ro,pts,color){
+    ctx.fillStyle=color; ctx.beginPath();
+    for(let i=0;i<pts*2;i++){
+        const a=(i*Math.PI/pts)-Math.PI/2;
+        const r=i%2===0?ro:ri;
+        ctx[i===0?'moveTo':'lineTo'](cx+Math.cos(a)*r,cy+Math.sin(a)*r);
+    }
+    ctx.closePath(); ctx.fill();
+}
+
+function desenharFimBandeira(x,y){
+    ctx.save(); ctx.translate(x,y);
+    ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(0,-54);ctx.stroke();
+    // Bandeira
+    ctx.fillStyle='#009C3B'; ctx.strokeStyle='#002776'; ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(0,-54);ctx.lineTo(24,-47);ctx.lineTo(0,-40);ctx.closePath();
+    ctx.fill();ctx.stroke();
+    ctx.fillStyle='#FFF'; ctx.font='bold 7.5px Nunito,sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('ONU',12,-47);
+    // Etiqueta FIM
+    ctx.save();
+    ctx.fillStyle='#FFDE00'; ctx.font='bold 12px Nunito,sans-serif';
+    ctx.fillText('FIM',x>375?-32:32,-56);
+    ctx.restore();
+    ctx.restore();
+}
+
+function desenharPeao(p, isLeader=false){
+    if(p>=numJogadores||!visPosicoes||visPosicoes[p]===undefined)return;
+    const vp=Math.round(visPosicoes[p]);
+    const idx=Math.min(Math.max(vp-1,0),TOTAL-1);
+    const t=trilha[idx];
+    const offs=[[-11,-11],[11,-11],[-11,11],[11,11]];
+    const[ox,oy]=offs[p]||[0,0];
+    const px=t.x+ox, py=t.y+oy;
+    const cor=COR[p], brd=p===1?'#888':'#111';
+
+    // Glow do jogador atual
+    if(p===jogadorAtual&&!animando){
+        const pulse=(Math.sin(Date.now()*0.005)+1)/2;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(px,py-4,16+pulse*3,0,Math.PI*2);
+        ctx.fillStyle=`rgba(255,222,0,${0.12+pulse*0.12})`; ctx.fill();
+        ctx.restore();
+    }
+
+    // Sombra elipse
+    ctx.save();
+    ctx.fillStyle='rgba(0,0,0,0.45)';
+    ctx.beginPath(); ctx.ellipse(px+1,py+14,7,2.5,0,0,Math.PI*2); ctx.fill();
+    ctx.restore();
+
+    // Base (trapézio)
+    ctx.fillStyle=cor; ctx.strokeStyle=brd; ctx.lineWidth=1.8;
+    ctx.beginPath();
+    ctx.moveTo(px-7,py+14);ctx.lineTo(px+7,py+14);
+    ctx.lineTo(px+5,py+5);ctx.lineTo(px-5,py+5);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+    // Pescoço
+    ctx.fillStyle=cor; ctx.strokeStyle=brd; ctx.lineWidth=1;
+    ctx.fillRect(px-2.5,py-3,5,9);
+
+    // Cabeça
+    const hg=ctx.createRadialGradient(px-2.5,py-8,1,px,py-5,11);
+    hg.addColorStop(0,lighten(cor,0.35)); hg.addColorStop(1,cor);
+    ctx.fillStyle=hg; ctx.strokeStyle=brd; ctx.lineWidth=1.8;
+    ctx.beginPath(); ctx.arc(px,py-5,10,0,Math.PI*2); ctx.fill(); ctx.stroke();
+
+    // Reflexo
+    ctx.fillStyle='rgba(255,255,255,0.38)';
+    ctx.beginPath(); ctx.ellipse(px-2.5,py-9,4.5,3.5,-0.5,0,Math.PI*2); ctx.fill();
+
+    // Marcador interno
+    ctx.fillStyle=p===1?'#AAA':'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.arc(px,py-5,3,0,Math.PI*2); ctx.fill();
+
+    // Coroa do líder
+    if(isLeader&&numJogadores>1){
+        ctx.save(); ctx.translate(px,py-16);
+        ctx.fillStyle='#FFD700'; ctx.strokeStyle='#B8860B'; ctx.lineWidth=0.8;
+        // Coroa simples
+        ctx.beginPath();
+        ctx.moveTo(-6,4);ctx.lineTo(-6,-3);ctx.lineTo(-3,0);
+        ctx.lineTo(0,-5);ctx.lineTo(3,0);ctx.lineTo(6,-3);
+        ctx.lineTo(6,4);ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Pedrinhas
+        [[-3.5,-1],[0,-4.5],[3.5,-1]].forEach(([cx,cy])=>{
+            ctx.fillStyle='#FF3333';
+            ctx.beginPath();ctx.arc(cx,cy,1.2,0,Math.PI*2);ctx.fill();
+        });
+        ctx.restore();
+    }
+}
+
+// =======================================================
+// PAINEL
+// =======================================================
+function atualizarPainel(){
+    const tb=document.getElementById('turn-box');
+    tb.textContent='Vez de '+jogadorNomes[jogadorAtual];
+    tb.style.background=COR[jogadorAtual];
+    tb.style.color=TXTCOR[jogadorAtual];
+    tb.style.borderColor=jogadorAtual===1?'#888':'rgba(255,255,255,0.55)';
+    tb.classList.remove('turn-flash'); void tb.offsetWidth; tb.classList.add('turn-flash');
+    tb.style.boxShadow=`inset 5px 0 0 rgba(0,0,0,0.22), 0 0 22px ${COR[jogadorAtual]}55`;
+
+    document.getElementById('turn-counter').textContent='Turno '+turnCount;
+
+    // Ranking em tempo real
+    const posRank=[...posicoes].map((p,i)=>({i,p})).sort((a,b)=>b.p-a.p);
+    const rankPos={};posRank.forEach((r,place)=>rankPos[r.i]=place);
+    const rankEmoji=['🥇','🥈','🥉','4º'];
+
+    let html='<h4>Posições</h4>';
+    for(let i=0;i<numJogadores;i++){
+        const bl=bloqueados[i]?' <span style="color:#FF8888;font-size:9px;">(bloq.)</span>':'';
+        const isAtual=i===jogadorAtual?'box-shadow:0 0 0 2px rgba(255,222,0,0.65);background:rgba(255,222,0,0.07);':'';
+        const pct=((posicoes[i]-1)/(TOTAL-1)*100).toFixed(1);
+        const faltam=TOTAL-posicoes[i];
+        const dotBrd=i===1?'border-color:#999;':'';
+        const rk=rankEmoji[rankPos[i]]||'';
+        html+=`<div class="p-row" style="${isAtual}">
+            <div class="p-row-top">
+                <div class="p-name">
+                    <span class="p-dot" style="background:${COR[i]};${dotBrd}"></span>
+                    ${jogadorNomes[i]}${bl}
+                </div>
+                <div style="display:flex;align-items:center;gap:4px;">
+                    <span style="font-size:10px;">${rk}</span>
+                    <div class="p-pos">Casa ${posicoes[i]}</div>
+                </div>
+            </div>
+            <div class="p-bar-wrap">
+                <div class="p-bar" style="width:${pct}%"></div>
+            </div>
+            <div class="p-rank" style="text-align:right;margin-top:1px;">Faltam ${faltam} ${faltam===1?'casa':'casas'}</div>
+        </div>`;
+    }
+    document.getElementById('player-list').innerHTML=html;
+}
+
+function logEvento(txt){document.getElementById('ultimo-evento').innerHTML=`<p>${txt}</p>`;}
+
+function atualizarHistoricoDado(){
+    const el=document.getElementById('dice-history');
+    if(!diceHistory.length){el.innerHTML='<span class="hist-label">últimas rolagens</span>';return;}
+    const dots=['','⚀','⚁','⚂','⚃','⚄','⚅'];
+    el.innerHTML=diceHistory.slice(-5).map((n,i)=>
+        `<div class="hist-die" style="opacity:${0.35+i*0.14}">${dots[n]||n}</div>`
+    ).join('');
+}
+
+// =======================================================
+// TRANSIÇÃO DE TURNO (overlay no canvas)
+// =======================================================
+function mostrarTransicaoTurno(j){
+    const cont=document.getElementById('turn-transition');
+    const nome=jogadorNomes[j];
+    const cor=COR[j], txt=TXTCOR[j];
+    cont.innerHTML=`<div class="turn-transition-inner" style="background:${cor};color:${txt};">Vez de ${nome}!</div>`;
+    transicaoTimer=setTimeout(()=>{cont.innerHTML='';},1350);
+}
+
+// =======================================================
+// ANIMAÇÃO (passo a passo)
+// =======================================================
+function iniciarAnimacao(callback){
+    animando=true;
+    document.getElementById('dice-btn').disabled=true;
+    clearTimeout(animTimer);
+    const gen=++animGeneration;
+
+    function passo(){
+        if(gen!==animGeneration)return;
+        let mov=false;
+        for(let i=0;i<numJogadores;i++){
+            const d=posicoes[i]-visPosicoes[i];
+            if(d!==0){mov=true;visPosicoes[i]+=d>0?1:-1;}
+        }
+        renderBoard();
+        if(mov){sounds.step();animTimer=setTimeout(passo,110);}
+        else{
+            animando=false;
+            const cp=posicoes[jogadorAtual];
+            if(cp>=1&&cp<=TOTAL)iniciarPulsoPouso(cp-1);
+            if(callback)callback();
+        }
+    }
+    passo();
+}
+
+// =======================================================
+// DADO
+// =======================================================
+function rollDice(){
+    if(dadoRolando||animando)return;
+    getAudioCtx();
+    dadoRolando=true;
+    document.getElementById('dice-btn').disabled=true;
+
+    const dc=document.getElementById('dice-canvas');
+    dc.classList.remove('die-bounce','dice-hit');
+    void dc.offsetWidth;
+    dc.classList.add('rolling');
+
+    let elapsed=0;
+    diceRollInterval=setInterval(()=>{
+        const r=Math.ceil(Math.random()*6);
+        desenharDado(r,true);
+        sounds.roll();
+        elapsed+=80;
+        if(elapsed>=1500){
+            clearInterval(diceRollInterval);diceRollInterval=null;
+            dc.classList.remove('rolling');
+            const resultado=Math.ceil(Math.random()*6);
+            desenharDado(resultado,false);
+            dc.classList.remove('die-bounce','dice-hit');
+            void dc.offsetWidth;
+            dc.classList.add('die-bounce','dice-hit');
+            sounds.land();
+            diceHistory.push(resultado);
+            atualizarHistoricoDado();
+            dadoRolando=false;
+            totalRolagens++;somaDados+=resultado;
+            showDiceValPop(resultado);
+            sounds.whoosh();
+            logEvento(`${jogadorNomes[jogadorAtual]} tirou <strong>${resultado}</strong> no dado.`);
+            moverJogador(jogadorAtual,resultado);
+        }
+    },80);
+}
+
+// Atalhos de teclado
+document.addEventListener('keydown',e=>{
+    // Espaço — rolar dado
+    if(e.code==='Space'||e.key===' '){
+        e.preventDefault();
+        const boardVis=!document.getElementById('game-board').classList.contains('hidden');
+        const ovHidden=document.getElementById('event-overlay').classList.contains('hidden');
+        if(boardVis&&ovHidden&&!dadoRolando&&!animando){
+            const btn=document.getElementById('dice-btn');
+            if(!btn.disabled)rollDice();
+        }
+    }
+    // A B C D — quiz
+    const quizKey={'a':0,'b':1,'c':2,'d':3};
+    const k=e.key.toLowerCase();
+    if(k in quizKey){
+        const btn=document.getElementById('qopt-'+quizKey[k]);
+        if(btn&&!btn.disabled)btn.click();
+    }
+    // Enter — confirmar modal de evento aberto
+    if(e.key==='Enter'){
+        const evOk=document.getElementById('ev-ok');
+        if(evOk&&!document.getElementById('event-overlay').classList.contains('hidden'))evOk.click();
+    }
+    // ESC — fechar modais
+    if(e.key==='Escape'){
+        ['credits','rules'].forEach(id=>{
+            if(!document.getElementById(id).classList.contains('hidden'))hideModal(id);
+        });
+        const ce=document.getElementById('confirm-exit');
+        if(!ce.classList.contains('hidden'))ce.classList.add('hidden');
+    }
+});
+
+// =======================================================
+// MOVIMENTAÇÃO
+// =======================================================
+function moverJogador(p,casas){
+    let nova=posicoes[p]+casas;
+    if(nova>=TOTAL){
+        nova=TOTAL; posicoes[p]=nova; atualizarPainel();
+        iniciarAnimacao(()=>setTimeout(()=>{sounds.win();mostrarVitoria(p);},400));
+        return;
+    }
+    if(nova<1)nova=1;
+    posicoes[p]=nova; atualizarPainel();
+    iniciarAnimacao(()=>verificarEfeito(p));
+}
+
+// =======================================================
+// EFEITOS DAS CASAS
+// =======================================================
+function verificarEfeito(p){
+    const casa=trilha[posicoes[p]-1];
+    if(!casa||casa.tipo==='comum'){proximoTurno();return;}
+    const{x:tx,y:ty}=casa;
+
+    switch(casa.tipo){
+        case '2x':
+            sounds.bonus();
+            flashBoard('rgba(34,197,94,0.4)',400);
+            spawnParticles(tx,ty,['#FFD700','#FFDE00','#FFF','#22C55E','#BBF7D0'],26,true);
+            logEvento('Bônus! Delegação recebeu apoio — role de novo!');
+            mostrarEvento('⭐ Bônus Extra!','Sua delegação conseguiu apoio internacional imediato. Role o dado novamente!','Entendido','2x',()=>{
+                dadoRolando=false;
+                document.getElementById('dice-btn').disabled=false;
+            });
+            break;
+
+        case 'bloqueio':
+            sounds.block();
+            flashBoard('rgba(239,68,68,0.5)',500);
+            bloqueados[jogadorAtual]=true;
+            spawnParticles(tx,ty,['#EF4444','#DC2626','#FCA5A5','#450a0a'],20,true);
+            logEvento('Impedimento diplomático! Turno perdido.');
+            mostrarEvento('🚫 Impedimento Diplomático','Falta de consenso paralisou as votações na ONU. Você perde o próximo turno.','Entendido','bloqueio',()=>proximoTurno());
+            break;
+
+        case 'loja':
+            flashBoard('rgba(249,115,22,0.3)',350);
+            spawnParticles(tx,ty,['#F97316','#FED7AA','#FFF','#C2410C'],15,true);
+            mostrarLoja(p,casa.loja);
+            break;
+
+        case 'globo':{
+            sounds.globo();
+            flashBoard('rgba(59,130,246,0.35)',400);
+            spawnParticles(tx,ty,['#3B82F6','#60A5FA','#BFDBFE','#FFF'],20,true);
+            const ev=nextGlobo();
+            const dir=ev.mod>0?`Avança ${ev.mod} casas.`:`Recua ${Math.abs(ev.mod)} casas.`;
+            logEvento('Acontecimento global! '+dir);
+            mostrarEvento('🌍 Acontecimento Global — Brasil',ev.txt,'Confirmar','globo',()=>{
+                let nPos=posicoes[p]+ev.mod;
+                if(nPos<1)nPos=1;
+                if(nPos>=TOTAL){nPos=TOTAL;posicoes[p]=nPos;atualizarPainel();iniciarAnimacao(()=>{sounds.win();mostrarVitoria(p);});return;}
+                posicoes[p]=nPos;atualizarPainel();iniciarAnimacao(()=>proximoTurno());
+            });
+            break;
+        }
+        case 'desafio':
+            flashBoard('rgba(139,92,246,0.3)',350);
+            spawnParticles(tx,ty,['#8B5CF6','#C4B5FD','#FFF','#7C3AED'],15,true);
+            mostrarDesafio(nextDesafioIdx());
+            break;
+    }
+}
+
+// =======================================================
+// OVERLAYS DE EVENTO
+// =======================================================
+function getOV(){return document.getElementById('event-overlay');}
+
+function mostrarEvento(titulo, texto, btnTxt, tipo, aoConfirmar){
+    const cor=TIPO_COR[tipo]||TIPO_COR['neutro'];
+    const icon=TIPO_ICON[tipo]||'';
+    // Gradiente no header
+    const gradStr=tipo==='2x'?'linear-gradient(135deg,#16A34A,#15803D)':
+                  tipo==='bloqueio'?'linear-gradient(135deg,#DC2626,#B91C1C)':
+                  tipo==='globo'?'linear-gradient(135deg,#1D4ED8,#1E40AF)':
+                  tipo==='desafio'?'linear-gradient(135deg,#7C3AED,#6D28D9)':
+                  tipo==='loja'?'linear-gradient(135deg,#D97706,#B45309)':
+                  tipo==='acerto'?'linear-gradient(135deg,#16A34A,#15803D)':
+                  tipo==='erro'?'linear-gradient(135deg,#DC2626,#B91C1C)':
+                  `linear-gradient(135deg,${cor},${darken(cor.replace('rgb(','rgba(').replace(')',',1)'),0.15)})`;
+    const ov=getOV();
+    ov.innerHTML=`
+        <div class="event-card">
+            <div class="event-header" style="background:${gradStr};">
+                <span class="event-icon">${icon}</span>
+                <h3>${titulo.replace(/^[^\s]+\s/,'')}</h3>
+            </div>
+            ${playerStripHTML()}
+            <div class="event-body">
+                <p>${texto}</p>
+                <div class="event-btns"><button class="btn" id="ev-ok">${btnTxt}</button></div>
+            </div>
+        </div>`;
+    ov.classList.remove('hidden');
+    document.getElementById('ev-ok').onclick=()=>{ov.classList.add('hidden');aoConfirmar();};
+}
+
+function mostrarLoja(p, nomeLoja){
+    const ov=getOV();
+    ov.innerHTML=`
+        <div class="event-card">
+            <div class="event-header" style="background:linear-gradient(135deg,#D97706,#B45309);">
+                <span class="event-icon">🏪</span>
+                <h3>${nomeLoja}</h3>
+            </div>
+            ${playerStripHTML()}
+            <div class="event-body">
+                <p>Você parou em frente a um comércio local! Quer arriscar o dado para negociar?</p>
+                <div style="background:#FEF9C3;padding:10px 14px;border-left:4px solid #D97706;margin-bottom:16px;border-radius:0 4px 4px 0;">
+                    <div style="font-size:14px;color:#555;line-height:1.7;">
+                        <strong>🎲 Dado ≥ 4:</strong> Avança 5 casas<br>
+                        <strong>🎲 Dado &lt; 4:</strong> Recua 5 casas
+                    </div>
+                </div>
+                <div class="event-btns">
+                    <button class="btn" id="loja-risco">🎲 Arriscar Dado</button>
+                    <button class="btn btn-gray" id="loja-ficar">Ficar Parado</button>
+                </div>
+            </div>
+        </div>`;
+    ov.classList.remove('hidden');
+
+    document.getElementById('loja-ficar').onclick=()=>{
+        ov.classList.add('hidden');logEvento('Passou pela loja sem arriscar.');proximoTurno();
+    };
+    document.getElementById('loja-risco').onclick=()=>{
+        ov.classList.add('hidden');
+        const rolo=Math.ceil(Math.random()*6), ok=rolo>=4, delta=ok?5:-5;
+        const msg=ok?`Você tirou ${rolo}! Ótimas negociações. Avança 5 casas!`:`Você tirou ${rolo}. Juros altos prejudicaram a negociação. Recua 5 casas.`;
+        diceHistory.push(rolo);atualizarHistoricoDado();desenharDado(rolo,false);
+        sounds[ok?'correct':'wrong']();
+        logEvento(ok?`Loja: dado ${rolo} — avança 5!`:`Loja: dado ${rolo} — recua 5.`);
+        lojaTimer=setTimeout(()=>{
+            mostrarEvento(ok?'✅ Boa Negociação!':'❌ Negociação Difícil',msg,'Continuar',ok?'acerto':'erro',()=>{
+                let nPos=posicoes[p]+delta;
+                if(nPos<1)nPos=1;
+                if(nPos>=TOTAL){nPos=TOTAL;posicoes[p]=nPos;atualizarPainel();iniciarAnimacao(()=>{sounds.win();mostrarVitoria(p);});return;}
+                posicoes[p]=nPos;atualizarPainel();iniciarAnimacao(()=>proximoTurno());
+            });
+        },200);
+    };
+}
+
+function mostrarDesafio(qi){
+    const q=desafios[qi];
+    const ov=getOV();
+    const optsHtml=q.opts.map((o,i)=>{
+        const letra=String.fromCharCode(65+i);
+        return`<button class="quiz-opt" id="qopt-${i}" onclick="responderDesafio(${qi},${i})">
+            <span class="quiz-key">${letra}</span>${o}
+        </button>`;
+    }).join('');
+    ov.innerHTML=`
+        <div class="event-card" style="width:610px;">
+            <div class="event-header" style="background:linear-gradient(135deg,#7C3AED,#6D28D9);">
+                <span class="event-icon">❓</span>
+                <h3>Desafio ONU — Consultor em Ação</h3>
+            </div>
+            ${playerStripHTML()}
+            <div class="event-body">
+                <p style="font-weight:800;font-size:15px;margin-bottom:14px;">${q.q}</p>
+                <div id="quiz-opts">${optsHtml}</div>
+                <div style="font-size:10px;color:#999;text-align:right;margin-top:6px;">Teclas: A B C D</div>
+            </div>
+        </div>`;
+    ov.classList.remove('hidden');
+}
+
+function responderDesafio(qi, escolha){
+    const p=jogadorAtual;
+    const certa=escolha===desafios[qi].ans;
+
+    document.querySelectorAll('.quiz-opt').forEach((btn,i)=>{
+        btn.onclick=null; btn.style.cursor='default';
+        if(i===desafios[qi].ans)btn.classList.add('correta');
+        else if(i===escolha&&!certa)btn.classList.add('errada');
+    });
+
+    sounds[certa?'correct':'wrong']();
+
+    const exp=desafios[qi].exp;
+    if(exp){
+        const expEl=document.createElement('div');
+        expEl.style.cssText='font-size:12.5px;color:#444;background:#F0F0FF;padding:9px 12px;border-left:4px solid #7C3AED;margin-top:10px;line-height:1.55;border-radius:0 4px 4px 0;';
+        expEl.innerHTML=`<strong>💡 Explicação:</strong> ${exp}`;
+        const qo=document.getElementById('quiz-opts');
+        if(qo)qo.after(expEl);
+    }
+
+    desafioTimer=setTimeout(()=>{
+        getOV().classList.add('hidden');
+        setTimeout(()=>{
+            if(certa){
+                logEvento('Desafio correto! +1 casa.');
+                const tp=trilha[posicoes[p]-1];
+                if(tp)spawnParticles(tp.x,tp.y,['#22C55E','#86EFAC','#FFD700','#FFF','#FFDE00'],22,true);
+                mostrarEvento('✅ Acertou!','Excelente análise! Sua equipe avança 1 casa extra pelo ótimo relatório técnico.','Continuar','acerto',()=>{
+                    let nPos=Math.min(posicoes[p]+1,TOTAL);
+                    posicoes[p]=nPos;atualizarPainel();
+                    if(nPos>=TOTAL){iniciarAnimacao(()=>{sounds.win();mostrarVitoria(p);});return;}
+                    iniciarAnimacao(()=>proximoTurno());
+                });
+            } else {
+                logEvento('Desafio errado. Turno perdido.');
+                mostrarEvento('❌ Errou!','A análise continha inconsistências graves. Como penalidade institucional, você perde o próximo turno.','Continuar','erro',()=>{
+                    bloqueados[p]=true;proximoTurno();
+                });
+            }
+        },200);
+    },1100);
+}
+
+// =======================================================
+// TURNO
+// =======================================================
+function proximoTurno(){
+    clearTimeout(animTimer);
+    jogadorAtual=(jogadorAtual+1)%numJogadores;
+    if(jogadorAtual===0)turnCount++;
+
+    if(bloqueados[jogadorAtual]){
+        bloqueados[jogadorAtual]=false;
+        atualizarPainel();
+        const bs=document.getElementById('block-screen');
+        const bm=document.getElementById('block-msg');
+        const bc=document.getElementById('block-count');
+        bm.textContent=jogadorNomes[jogadorAtual]+' perdeu o turno!';
+        const corFundo=COR[jogadorAtual];
+        bs.style.background=jogadorAtual===1?'rgba(70,70,70,0.97)':`${corFundo}CC`;
+        bs.classList.remove('hidden','block-enter');
+        void bs.offsetWidth; bs.classList.add('block-enter');
+
+        let countDown=4;
+        function setCount(n){
+            bc.textContent=n;bc.classList.remove('count-tick');
+            void bc.offsetWidth;bc.classList.add('count-tick');
+        }
+        setCount(countDown);
+
+        function finalizarBlock(){clearInterval(blockTimer);bs.classList.add('hidden');blockSkipFn=null;proximoTurno();}
+        blockSkipFn=finalizarBlock;
+        clearInterval(blockTimer);
+        blockTimer=setInterval(()=>{countDown--;if(countDown>0)setCount(countDown);else finalizarBlock();},1000);
+        return;
+    }
+
+    dadoRolando=false;animando=false;
+    document.getElementById('dice-btn').disabled=false;
+    atualizarPainel();
+    renderBoard();
+    // Animação de transição de turno no canvas
+    mostrarTransicaoTurno(jogadorAtual);
+}
+
+function skipBlock(){if(blockSkipFn)blockSkipFn();}
+
+// =======================================================
+// VITÓRIA
+// =======================================================
+function mostrarVitoria(p){
+    document.getElementById('win-msg').textContent=
+        jogadorNomes[p]+' liderou as resoluções da ONU no Brasil e VENCEU o jogo!';
+
+    const ranking=[...posicoes].map((pos,i)=>({idx:i,pos})).sort((a,b)=>b.pos-a.pos);
+    const medalhas=['🥇','🥈','🥉','4º'];
+    const classeMedal=['gold','silver','bronze',''];
+    let html='<h3>🏁 Classificação Final</h3>';
+    ranking.forEach((r,place)=>{
+        const dotBrd=r.idx===1?'border-color:#999;':'';
+        html+=`<div class="rank-row" style="animation-delay:${0.08+place*0.12}s">
+            <div class="rank-num ${classeMedal[place]}">${medalhas[place]||place+1+'º'}</div>
+            <div class="rank-dot" style="background:${COR[r.idx]};${dotBrd}"></div>
+            <div class="rank-name">${jogadorNomes[r.idx]}</div>
+            <div class="rank-casa">Casa ${r.pos}/60</div>
+        </div>`;
+    });
+    document.getElementById('win-ranking').innerHTML=html;
+    const avgDice=totalRolagens>0?(somaDados/totalRolagens).toFixed(1):'—';
+    document.getElementById('win-stats').innerHTML=`
+        <div class="win-stat-box"><span class="win-stat-num">${turnCount}</span><span class="win-stat-label">Rodadas</span></div>
+        <div class="win-stat-box"><span class="win-stat-num">${totalRolagens}</span><span class="win-stat-label">Rolagens</span></div>
+        <div class="win-stat-box"><span class="win-stat-num">${avgDice}</span><span class="win-stat-label">Média do dado</span></div>`;
+    goTo('win-screen');
+}
+
+function criarConfetes(){
+    const ws=document.getElementById('win-screen');
+    ws.querySelectorAll('.confete').forEach(c=>c.remove());
+    const cores=['#FFDE00','#009C3B','#002776','#FF0000','#FFFFFF','#FF6B00','#FF69B4','#00FFFF'];
+    for(let i=0;i<90;i++){
+        const el=document.createElement('div');
+        el.className='confete';
+        const sz=5+Math.random()*13;
+        const isRound=Math.random()>0.4;
+        el.style.cssText=`
+            left:${Math.random()*100}%;top:${-Math.random()*30}px;
+            background:${cores[Math.floor(Math.random()*cores.length)]};
+            width:${sz}px;height:${isRound?sz:sz*0.5+2}px;
+            border-radius:${isRound?'50%':'2px'};
+            animation-duration:${1.1+Math.random()*3}s;
+            animation-delay:${Math.random()*2.8}s;
+        `;
+        ws.appendChild(el);
+    }
+}
+
+// =======================================================
+// SAIR
+// =======================================================
+function confirmExit(){
+    const ov=document.getElementById('confirm-exit');
+    ov.classList.remove('hidden');
+    document.getElementById('exit-yes').onclick=()=>{ov.classList.add('hidden');clearInterval(blockTimer);stopIdleLoop();goTo('menu');};
+    document.getElementById('exit-no').onclick=()=>ov.classList.add('hidden');
+}
+
+// =======================================================
+// INIT
+// =======================================================
+chooseCount(2);
+criarMenuOrbs();
+renderBoard();
+</script>
+</body>
+</html>
